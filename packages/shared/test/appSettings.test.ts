@@ -35,8 +35,8 @@ describe("app settings", () => {
     expect(appSettingsSchema.parse(reopened)).toEqual(reopened);
   });
 
-  it("defaults ToolSearch off and accepts only the three App modes", () => {
-    expect(appSettingsSchema.parse({}).toolSearchMode).toBe("off");
+  it("defaults ToolSearch auto and accepts only the three App modes", () => {
+    expect(appSettingsSchema.parse({}).toolSearchMode).toBe("auto");
     expect(appSettingsPatchSchema.parse({})).not.toHaveProperty("toolSearchMode");
     for (const mode of ["auto", "local", "off"]) {
       expect(appSettingsSchema.parse({ toolSearchMode: mode }).toolSearchMode).toBe(mode);

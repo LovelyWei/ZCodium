@@ -2,13 +2,14 @@
 
 ## App Settings 模式
 
-常规设置提供 `toolSearchMode: auto | local | off`，缺省 `off`。`auto` 按每次请求的
+常规设置提供 `toolSearchMode: auto | local | off`，缺省 `auto`。`auto` 按每次请求的
 实际 Model 决定 Native/Local；`local` 固定走 Local，沿用能力校验；`off` 使用全量工具。
 CLI 四值参数及默认 Off 不变，独立 CLI 不读取 App Settings。
 
 工具搜索设置行底部常驻显示实验性说明：模型供应商未完整支持原生 ToolSearch 时，
 使用原生模式可能导致缓存失效并增加 Token 用量。中英文文案含义一致，复用设置行的底部
-说明区域与主题文字样式。缺省 Off 不覆盖用户已保存的 Auto/Local 选择，不改变现有生效时机。
+说明区域与主题文字样式。缺省 Auto 只作用于未保存过模式的用户，不覆盖已保存的 Local/Off 选择，
+不改变现有生效时机。
 
 ```text
 Settings -> Host SettingService / setting.json
