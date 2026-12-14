@@ -603,6 +603,9 @@ export default {
     // generic artifact 自己传入的 mirrorOptions，导致 builder 辅助包被错误拼到 Electron runtime 镜像目录。
     // 这里改用 electron-builder 的专用配置，只影响 Electron runtime zip 下载。
     mirror: resolveElectronDownloadMirror(),
+    // 修复：Electron runtime zip 偶发下载损坏时，bundle.mjs 重试前会清理该缓存；
+    // 固定缓存目录才能保证重试拿到的不是上次的半成品或坏包。
+    cache: resolve(desktopPackageRoot, "node_modules", ".cache", "electron"),
   },
   productName: desktopProductIdentity.productName,
   directories: {

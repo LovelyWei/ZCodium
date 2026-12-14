@@ -5,7 +5,7 @@
 // 先保留集中实现，后续再按“参数解析/构建执行/产物校验”拆分模块。
 
 import { spawn } from "node:child_process";
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, rmSync, statSync } from "node:fs";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import process from "node:process";
@@ -44,6 +44,31 @@ const DEFAULT_TARGET_ARCH = "arm64";
 const desktopDistDir = process.env.ZCODE_DESKTOP_DIST_DIR || "dist";
 const desktopDistRoot = resolve(desktopRoot, desktopDistDir);
 const desktopProductIdentity = resolveDesktopProductIdentity(process.env);
+// 与 electron-builder.config.js 的 electronDownload.cache 保持一致：
+// Electron runtime zip 下载损坏时，重试必须先清掉缓存，避免继续复用坏包。
+const electronRuntimeCacheDir = resolve(desktopRoot, "node_modules", ".cache", "electron");
+const unpackedDirNameByOs = {
+  mac: { x64: "mac", arm64: "mac-arm64" },
+  win: { x64: "win-unpacked", arm64: "win-arm64-unpacked" },
+  linux: { x64: "linux-unpacked", arm64: "linux-arm64-unpacked" },
+};
+
+export function resolveElectronBuilderUnpackedDirName(os, arch) {
+  return unpackedDirNameByOs[os]?.[arch] ?? null;
+}
+
+function resetElectronBuilderRetryState(os, arch) {
+  const unpackedDirName = resolveElectronBuilderUnpackedDirName(os, arch);
+  if (unpackedDirName == null) return;
+  const unpackedDir = resolve(desktopDistRoot, unpackedDirName);
+  // 下载中断时 electron-builder 可能留下半解压的 appOutDir；直接复用会让 afterExtract
+  // 读取 LICENSE.electron.txt 失败，表现为与下载无关的 ENOENT。
+  rmSync(unpackedDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 500 });
+  rmSync(electronRuntimeCacheDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 500 });
+  console.warn(
+    `[bundle] 重试前清理不完整产物与 Electron 缓存: ${unpackedDir}, ${electronRuntimeCacheDir}`,
+  );
+}
 
 const osAliasMap = new Map([
   ["mac", "mac"],
@@ -478,11 +503,14 @@ function shouldRetryElectronBuilderFailure(output) {
   return transientSignals.some((signal) => normalizedOutput.includes(signal));
 }
 
-async function runElectronBuilderWithRetry(args, envPatch) {
+async function runElectronBuilderWithRetry(args, envPatch, onRetry) {
   const retryEnvPatch = { ...envPatch };
   let didFallbackElectronBuilderMirror = false;
 
   for (let attempt = 1; attempt <= electronBuilderRetryCount; attempt += 1) {
+    if (attempt > 1) {
+      onRetry?.();
+    }
     console.log(
       `[bundle] > ${pnpmCommand} ${args.join(" ")} ${attempt > 1 ? `(retry ${attempt}/${electronBuilderRetryCount})` : ""}`.trim(),
     );
@@ -741,7 +769,9 @@ async function main() {
   }
 
   await runTimedAsync("bundle:electron-builder", () =>
-    runElectronBuilderWithRetry(buildArgs, buildEnv),
+    runElectronBuilderWithRetry(buildArgs, buildEnv, () => {
+      resetElectronBuilderRetryState(os, arch);
+    }),
   );
 
   runTimedSync("bundle:verify-runtime-dependencies", () =>
