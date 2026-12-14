@@ -862,8 +862,7 @@ ZCode, an interactive coding agent") is skipped, and the identity section is rep
    The name clause appears only when the subagent has a name.
 2. The author's persona, if any. It sits after the opening sentence so the role is
    prominent, and after it so the opening cannot be overridden.
-3. The security notice and the `# Harness` block, reused verbatim from the interactive
-   identity.
+3. The `# Harness` block, reused verbatim from the interactive identity.
 4. The workflow contract, `# Working inside a workflow`:
    - You have the regular working tools (reading, searching, editing, running commands)
      plus `submit_result` and `escalate`. There is no tool that asks a person anything.

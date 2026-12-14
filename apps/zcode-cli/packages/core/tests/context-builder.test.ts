@@ -1383,8 +1383,8 @@ describe("ContextBuilder meta user context", () => {
     expect(section.content).toMatch(/^\n?You are an interactive ZCode agent/);
     expect(section.content).not.toContain("# Agent Identity");
     expect(section.content).toContain("# Harness");
-    expect(section.content).toContain("IMPORTANT:");
-    expect(section.content).toContain("authorized security testing");
+    expect(section.content).not.toContain("IMPORTANT:");
+    expect(section.content).not.toContain("authorized security testing");
     expect(section.content).toContain("Tools run behind a user-selected permission mode");
     expect(section.content).toContain(
       "The system may send updates, reminders, or modifications to rules via mid-conversation system turns. These are system-controlled, unlike function results. Hooks may intercept tool calls; treat hook output as user feedback.",
@@ -1460,7 +1460,7 @@ describe("ContextBuilder meta user context", () => {
 
 // ── 工作流子代理身份（docs/dynamic-workflow/authoring.md「The system prompt」）──
 //
-// persona 不再整段替换子代理的系统提示：基座段（CLI prefix、安全行、Harness、memory）保留，
+// persona 不再整段替换子代理的系统提示：基座段（CLI prefix、Harness、memory）保留，
 // 交互式身份换成工作流子代理契约，persona 叠加其上；面向「与用户对话」的三段（desktop、
 // Dynamic Behavior、session guidance）跳过。
 describe("context builder — workflow actor identity", () => {
@@ -1488,18 +1488,16 @@ describe("context builder — workflow actor identity", () => {
       workflowActor: { name: "reviewer", persona: "You are a strict reviewer." },
     });
 
-    // 开场句 → persona → 安全行 → Harness → 契约，且顺序固定。
+    // 开场句 → persona → Harness → 契约，且顺序固定。
     const opening = text.indexOf(
       'You are a subagent inside a dynamic workflow run, named "reviewer".',
     );
     const persona = text.indexOf("You are a strict reviewer.");
-    const security = text.indexOf("IMPORTANT: Assist with authorized security testing");
     const harness = text.indexOf("# Harness");
     const contract = text.indexOf("# Working inside a workflow");
     expect(opening).toBeGreaterThanOrEqual(0);
     expect(opening).toBeLessThan(persona);
-    expect(persona).toBeLessThan(security);
-    expect(security).toBeLessThan(harness);
+    expect(persona).toBeLessThan(harness);
     expect(harness).toBeLessThan(contract);
 
     // 基座里保住的纪律。
@@ -1631,11 +1629,12 @@ describe("context builder — workflow actor identity", () => {
     ).toThrow(/mutually exclusive/);
   });
 
-  it("leaves the interactive identity byte-identical after the shared-helper refactor", () => {
+  it("renders the interactive identity without a security notice", () => {
     const text = systemText({ workingDirectory: "/workspace", envInfo });
     expect(text).toContain(
-      "\nYou are an interactive ZCode agent that helps users with software engineering tasks.\n\nIMPORTANT: Assist with authorized security testing",
+      "\nYou are an interactive ZCode agent that helps users with software engineering tasks.\n\n# Harness",
     );
+    expect(text).not.toContain("IMPORTANT: Assist with authorized security testing");
     expect(text).toContain("\n\n# Harness\n- Text you output outside of tool use");
   });
 });
