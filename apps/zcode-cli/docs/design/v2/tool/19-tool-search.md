@@ -25,7 +25,7 @@ Settings -> Host SettingService / setting.json
 
 验收：三值读写及非法值拒绝；旧设置/协议缺省 Off；新建/冷恢复读取新值、热恢复不变；
 fork/子 Agent 继承；本地/远程 Host 透传。Desktop E2E 通过真实设置 UI 保存并检查最终
-provider wire：Off 全量、Auto 的 Coding Plan Native 与普通 provider Local、显式 Local
+provider wire：Off 全量、Auto 的 Anthropic Messages Native 与普通 provider Local、显式 Local
 搜索和包装调用成功，以及修改后当前会话保持原值、冷恢复按新值投影已有引用。
 
 验证（2026-09-23）：macOS Electron TS11 通过，报告
@@ -41,7 +41,7 @@ typecheck、根 lint、架构检查通过；CLI 聚合脚本缺 turbo，使用�
 
 CLI 唯一入口为 `--toolsearch-mode auto|native|local|off`，移除 `--enable-toolsearch` 和
 旧 force 值，不保留别名。未传参数默认为 off，所有 provider 使用完整工具目录。
-显式 auto 按当前实际 Model 选择：Coding Plan Anthropic 使用 native，
+显式 auto 按当前实际 Model 选择：Anthropic Messages 协议 Model 使用 native，
 其余支持普通工具调用的 Model 使用 local。显式 native/local 遇到不支持的能力在发送前报错。
 CLI 启动覆盖支持 prompt/target/TUI/resume/continue，子 Agent 继承，不保存到 session 或用户配置。
 
@@ -181,8 +181,9 @@ media 能力、聚合预算及各入口的执行/重试流程保持独立。
 
 ## 工具和协议
 
-Model requestCapabilities.toolSearch 保存 protocolSupported/defaultEnabled；请求携带
-toolSearchEnabled。ToolMetadata 增加 shouldDefer/alwaysLoad/searchHint；请求工具增加
+Model requestCapabilities.toolSearch 保存 protocolSupported/defaultEnabled；defaultEnabled 与
+protocolSupported 同义：所有 Anthropic Messages provider 默认 native，不再按 Coding Plan
+套餐收紧。请求携带 toolSearchEnabled。ToolMetadata 增加 shouldDefer/alwaysLoad/searchHint；请求工具增加
 deferLoading；模型内容增加严格的 `{type:"tool_reference",toolName:string}`。
 
 内置常驻名单：Agent/AskUserQuestion/Bash/Edit/Glob/Grep/Read/ReportFindings/Skill/ToolSearch/Write。

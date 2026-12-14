@@ -1,15 +1,9 @@
 import { TOOL_SEARCH_BETA, type ToolSearchCapability } from "@zcode/contracts";
 
-export function resolveToolSearchCapability(
-  apiType: string,
-  access: { type: string; mode?: string },
-): ToolSearchCapability {
+export function resolveToolSearchCapability(apiType: string): ToolSearchCapability {
   const protocolSupported = apiType === "anthropic-messages";
-  const codingPlan =
-    access.type === "zhipu-coding-plan-api-key" ||
-    (access.type === "zhipu-account" &&
-      (access.mode === "individual-coding-plan" || access.mode === "team-coding-plan"));
-  return Object.freeze({ protocolSupported, defaultEnabled: protocolSupported && codingPlan });
+  // 协议支持即默认 native；套餐/鉴权类型不参与 ToolSearch 能力判定。
+  return Object.freeze({ protocolSupported, defaultEnabled: protocolSupported });
 }
 
 export function toolSearchHeaders(headers: Record<string, string> | undefined, enabled?: boolean) {

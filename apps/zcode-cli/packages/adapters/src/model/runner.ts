@@ -286,10 +286,7 @@ export class AiSdkModelAdapter {
     };
     return createModel({
       requestCapabilities: {
-        toolSearch: resolveToolSearchCapability(
-          options.providerConfig.api.type,
-          options.providerConfig.access,
-        ),
+        toolSearch: resolveToolSearchCapability(options.providerConfig.api.type),
       },
       providerId: resolved.providerId,
       modelId: resolved.modelId,

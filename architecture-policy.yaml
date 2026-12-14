@@ -1070,3 +1070,8 @@ exceptions:
       - packages/shared/src/subagent-profile.ts
       - packages/shared/src/subagent-profile-parser.ts
     reason: 已准入的存量文件为插件 agent 的 permissionMode 只能收紧（ZP-20261028-13）增加进程内 profile 标记字段并更新注释；跨进程 schema 与解析行为不变，接管 shared 目录不在本次范围内。
+  - id: tool-search-capability-no-coding-plan-gate-unmanaged-edit
+    rule: unmanaged-new-file
+    paths:
+      - apps/zcode-cli/packages/adapters/src/model/tool-search.ts
+    reason: 已准入的上游 ToolSearch 能力解析移除 Coding Plan 套餐门槛，改为 Anthropic Messages 协议支持即默认 native；只收窄本文件能力签名（去掉 access 参数），模块边界与依赖方向不变，接管 adapters 目录不在本次本地 patch 范围内。
