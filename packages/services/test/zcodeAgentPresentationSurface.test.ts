@@ -10,13 +10,22 @@ describe("resolveZCodeAgentPresentationSurface", () => {
     ).toBe("desktop");
   });
 
-  it("服务端灰度关闭时不注入 Desktop 呈现面", () => {
+  it("本地开关关闭或灰度 false 时不注入 Desktop 呈现面", () => {
     expect(
       resolveZCodeAgentPresentationSurface({
         runtimeSurface: "desktop_local_host",
         desktopContextPromptEnabled: false,
       }),
     ).toBeUndefined();
+  });
+
+  it("本地开关开启时明确启用 Desktop 呈现面", () => {
+    expect(
+      resolveZCodeAgentPresentationSurface({
+        runtimeSurface: "desktop_local_host",
+        desktopContextPromptEnabled: true,
+      }),
+    ).toBe("desktop");
   });
 
   it("从 Desktop-attached remote authority 推导 Desktop 呈现面", () => {

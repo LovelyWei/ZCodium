@@ -7392,8 +7392,11 @@ const zhCN: Record<string, string> = {
   "settings.officialServices.clientConfig.desc":
     "拉取 Z.AI 客户端配置与启动预热数据；不包含 Provider 模板（模型预设以内置配置为准）。",
   "settings.officialServices.clientConfig.title": "Z.AI 客户端配置",
+  "settings.officialServices.desktopContextPrompt.desc":
+    "在桌面端 Agent 的系统提示中注入桌面上下文规范（Gen UI 与 ::code-comment 指令）。仅本地生效，不连接 Z.AI 服务器；重启应用后生效。",
+  "settings.officialServices.desktopContextPrompt.title": "桌面 Context Prompt",
   "settings.officialServices.description":
-    "这些是 Z.AI（ZCode）的服务，打开后会连接 Z.AI 的服务器。如无必要，请保持关闭。部分服务在启动时加载，修改后需重启应用生效。",
+    "这些是 Z.AI（ZCode）相关的服务。联网项打开后会连接 Z.AI 的服务器；桌面 Context Prompt 仅在本地生效。如无必要，请保持关闭。部分服务在启动时加载，修改后需重启应用生效。",
   "settings.officialServices.marketplace.desc": "从 Z.AI 市场与 CDN 下载插件与资源。",
   "settings.officialServices.marketplace.title": "Z.AI 插件市场与 CDN",
   "settings.officialServices.title": "Z.AI 服务连接",

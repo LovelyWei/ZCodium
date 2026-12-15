@@ -25,6 +25,13 @@ export interface DesktopContextPromptConfig {
 
 export type DesktopContextPromptRollout = SingleFeatureRollout<DesktopContextPromptConfig>;
 
+/** 本地 Z.AI 服务开关：desktopContextPrompt 由设置页直接控制，不再走服务端灰度。 */
+export function resolveDesktopContextPromptSwitchEnabled(
+  settings: { officialServices?: { desktopContextPrompt?: boolean } } | null | undefined,
+): boolean {
+  return settings?.officialServices?.desktopContextPrompt === true;
+}
+
 export function resolveDesktopContextPromptConfig(
   payload: unknown,
 ): DesktopContextPromptConfig | null {

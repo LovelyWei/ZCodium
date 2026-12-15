@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createDesktopContextPromptRollout,
   resolveDesktopContextPromptConfig,
+  resolveDesktopContextPromptSwitchEnabled,
 } from "../src/main/desktopContextPromptRollout.js";
 
 function config(enabled: boolean, configVersion = "desktop-sp-v1") {
@@ -262,5 +263,27 @@ describe("desktopContextPromptRollout", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("resolveDesktopContextPromptSwitchEnabled", () => {
+  it("只由 officialServices.desktopContextPrompt 控制，默认关闭", () => {
+    expect(resolveDesktopContextPromptSwitchEnabled(undefined)).toBe(false);
+    expect(resolveDesktopContextPromptSwitchEnabled({})).toBe(false);
+    expect(
+      resolveDesktopContextPromptSwitchEnabled({
+        officialServices: { desktopContextPrompt: false },
+      }),
+    ).toBe(false);
+    expect(
+      resolveDesktopContextPromptSwitchEnabled({
+        officialServices: { clientConfig: true, marketplace: true },
+      }),
+    ).toBe(false);
+    expect(
+      resolveDesktopContextPromptSwitchEnabled({
+        officialServices: { desktopContextPrompt: true },
+      }),
+    ).toBe(true);
   });
 });

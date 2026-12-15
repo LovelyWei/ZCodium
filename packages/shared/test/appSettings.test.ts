@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import {
+  buildOfficialServiceEnvPatch,
+  isOfficialPlatformEnabled,
+  isOfficialServiceEnabled,
+  normalizeOfficialServiceSwitches,
+  setOfficialServiceSwitches,
+} from "#src/officialPlatformPolicy.js";
 import { appSettingsPatchSchema, appSettingsSchema } from "#src/validationAppSettings.js";
 
 describe("app settings", () => {
@@ -462,5 +469,46 @@ describe("远程介绍回滚兼容", () => {
     expect(appSettingsPatchSchema.safeParse({ remoteBoundaryOnboardingVersion: 3 }).success).toBe(
       false,
     );
+  });
+});
+
+describe("桌面 Context Prompt 本地开关", () => {
+  it("officialServices 持久化 desktopContextPrompt，且默认关闭", () => {
+    const settings = appSettingsSchema.parse({
+      officialServices: { desktopContextPrompt: true },
+    });
+    expect(settings.officialServices?.desktopContextPrompt).toBe(true);
+    expect(
+      appSettingsPatchSchema.parse({ officialServices: { desktopContextPrompt: false } })
+        .officialServices?.desktopContextPrompt,
+    ).toBe(false);
+    expect(normalizeOfficialServiceSwitches(settings.officialServices)).toEqual({
+      marketplace: false,
+      clientConfig: false,
+      desktopContextPrompt: true,
+    });
+    expect(normalizeOfficialServiceSwitches({})).toEqual({
+      marketplace: false,
+      clientConfig: false,
+      desktopContextPrompt: false,
+    });
+  });
+
+  it("desktopContextPrompt 不进入联网服务的 env 投影", () => {
+    expect(buildOfficialServiceEnvPatch({ desktopContextPrompt: true })).toEqual({
+      ZCODIUM_ENABLE_OFFICIAL_MARKETPLACE: "0",
+      ZCODIUM_ENABLE_OFFICIAL_CLIENT_CONFIG: "0",
+    });
+  });
+
+  it("desktopContextPrompt 不视为官方联网平台已开启", () => {
+    try {
+      setOfficialServiceSwitches({ desktopContextPrompt: true });
+      expect(isOfficialPlatformEnabled()).toBe(false);
+      expect(isOfficialServiceEnabled("clientConfig")).toBe(false);
+      expect(isOfficialServiceEnabled("marketplace")).toBe(false);
+    } finally {
+      setOfficialServiceSwitches({});
+    }
   });
 });

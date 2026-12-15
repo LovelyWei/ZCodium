@@ -12,7 +12,7 @@
 | 字段     | 结论                                                                                    |
 | -------- | --------------------------------------------------------------------------------------- |
 | 改动层级 | presentation、runtime config                                                            |
-| 用户入口 | ZCode Desktop 本地 workspace、Desktop-attached SSH/WSL/Docker workspace                 |
+| 用户入口 | ZCode Desktop 本地 workspace、Desktop-attached SSH/WSL/Docker workspace；设置 → Z.AI 服务 → 桌面 Context Prompt |
 | 评估入口 | `zcode --surface desktop --prompt <text>`                                               |
 | 权威状态 | Services 根据可信宿主事实推导、并在 Agent 启动时冻结的 `presentationSurface`            |
 | 默认值   | `terminal`                                                                              |
@@ -131,49 +131,25 @@ bridge Root 都显式开启灰度能力，Renderer 从同一原始 row text 确�
 该配置不进入 ZCode Protocol request，也不参与 workspace identity。远程 workspace 仍使用
 `workspaceIdentity?.trim() || workspacePath` 做隔离，`workspacePath` 只用于 Agent cwd。
 
-## Desktop SP 服务端灰度
+## 本地开关（Z.AI 服务 → 桌面 Context Prompt）
 
-Desktop Main 在启动时旁路请求 `/api/v1/client/configs`，后续 Host 创建时按 1 小时 TTL 触发过期刷新，
-读取以下配置：
+桌面 Context Prompt 由设置项 `officialServices.desktopContextPrompt` 控制，位于“设置 → Z.AI 服务 →
+桌面 Context Prompt”，默认 `false`。它是本地呈现开关，不向服务端请求灰度配置，也不受
+`officialServices.clientConfig` 影响。
 
-```json
-{
-  "data": {
-    "configs": {
-      "desktopContextPrompt": {
-        "enabled": true,
-        "config_version": "desktop-sp-v1"
-      }
-    }
-  }
-}
-```
+- `true`：Desktop Main 在 Host fork 时注入 `ZCODE_DESKTOP_CONTEXT_PROMPT_ENABLED=1`；Host 推导
+  `presentationSurface=desktop`，Agent 以 `--surface desktop` 启动并注入 `Desktop Context` section。
+- `false`（或设置缺失）：注入 `ZCODE_DESKTOP_CONTEXT_PROMPT_ENABLED=0`，Host 保持 `terminal`，不注入该 section。
+- 写入时机：Desktop Main 启动时从 `setting.json` 读取一次；设置页切换后经 `syncAppSettings` 通知
+  Main 重新读取，更新缓存的开关值。Main 不直接采用 renderer 的 patch，而是读取落盘后的完整设置。
+- 首个 Host fork 前会等待这次本地设置读取完成（有界 2 秒；读取失败按关闭处理），避免首个 Host
+  在开关值未知时被冻成 `terminal`。
+- 生效边界：`presentationSurface` 在 Host/Agent 启动时冻结，运行中的 Host/Agent 不热切换；需要新建
+  Host（新窗口）或重启应用。CLI 仍可用 `zcode --surface desktop` 独立评估，普通 HTTP server 默认
+  保持 `terminal`。
 
-只有 `code` 缺省或为 `0` 的成功响应才进入配置裁决：下发配置时要求 `enabled` 为 boolean；未下发
-`desktopContextPrompt` 时按 `{enabled:false}` 处理并覆盖旧的开启快照。Main 将本次裁决快照通过
-`ZCODE_DESKTOP_CONTEXT_PROMPT_ENABLED=1|0` 传给 Local Host，并沿现有 Remote runtime env 白名单
-传给 Desktop-attached 的远端 Host；Host 不请求服务端、不重新分桶。未提供该环境变量时，保留历史
-Host 装配语义，便于 CLI、普通 HTTP server 和已有测试继续运行。
-
-成功结果在 Desktop Main 进程内缓存 1 小时，并合并同一时刻的 in-flight 请求。单次请求最多等待 3 秒：
-
-```text
-Main ready
-   |
-   +-- request config (旁路，不阻塞首个 Host)
-   |       |
-   |       +-- success + valid --> cache {enabled, config_version}
-   |       |
-   |       +-- error/invalid/timeout (>3s)
-   |                    |
-   |                    +-- 有历史成功 --> 复用上一份快照
-   |                    +-- 无历史成功 --> {enabled:false}
-   |
-   +-- Host spawn --> 读取当时快照 --> 注入/不注入 Desktop Context
-```
-
-网络失败、响应异常或超时都不会阻塞客户端启动。成功快照仅在当前 Desktop Main 生命周期内复用；
-新启动的 Host 读取最新快照，已经启动的 Agent 不在运行中动态切换呈现面。
+原服务端 `/api/v1/client/configs` 的 `desktopContextPrompt` 灰度链路不再接入 Desktop Main；
+`desktopContextPromptRollout` 模块仅保留作历史实现与回归参考。
 
 ## 验收用例
 
@@ -189,6 +165,7 @@ Main ready
 | DCTX-08 | 普通 HTTP server/manual stdio，无 Desktop 宿主事实     | 创建 Services 并解析 Agent command  | 不自动添加 Desktop surface                               |
 | DCTX-09 | 非法值/不支持命令                                      | CLI 参数校验                        | 返回清晰错误，不启动 App                                 |
 | DCTX-10 | `entry-stdio` 收到 `desktop-attached-remote`           | 经真实 Services 装配解析 Agent 命令 | authority、resolver surface、命令参数均保持 Desktop      |
+| DCTX-11 | `officialServices.desktopContextPrompt=true/false`     | 切换开关后新建 Host                  | 开=注入 Desktop Context；关=保持 terminal；重启/新 Host 生效 |
 
 ## 影响简报
 

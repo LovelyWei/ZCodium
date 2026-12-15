@@ -7768,8 +7768,11 @@ const enUS: Record<string, string> = {
   "settings.officialServices.clientConfig.desc":
     "Fetch the Z.AI client configuration and startup warmup data; does not include Provider templates (model presets come from the built-in config).",
   "settings.officialServices.clientConfig.title": "Z.AI client config",
+  "settings.officialServices.desktopContextPrompt.desc":
+    "Injects the desktop presentation guidance (Gen UI and ::code-comment directives) into desktop Agent system prompts. Runs locally without connecting to Z.AI servers; restart the app to apply.",
+  "settings.officialServices.desktopContextPrompt.title": "Desktop context prompt",
   "settings.officialServices.description":
-    "These are Z.AI (ZCode) services. Turning one on connects to Z.AI servers — keep them off unless you need them. Some features load at startup; restart the app after changing these switches.",
+    "These are Z.AI (ZCode) related services. Network services connect to Z.AI servers when enabled; the desktop context prompt works locally. Keep them off unless needed. Some features load at startup; restart the app after changing these switches.",
   "settings.officialServices.marketplace.desc":
     "Download plugins and assets from the Z.AI marketplace and CDN.",
   "settings.officialServices.marketplace.title": "Z.AI marketplace and CDN",
