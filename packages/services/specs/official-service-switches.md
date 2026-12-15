@@ -1,6 +1,6 @@
 # 官方服务开关：持久化与进程投影
 
-用户在设置页“Z.AI 服务连接”（`settings.officialServices`）逐个打开或关闭官方服务：`marketplace`、`clientConfig`。
+用户在设置页“Z.AI 服务连接”（`settings.officialServices`）逐个打开或关闭开关：联网服务 `marketplace`、`clientConfig`，以及本地呈现功能开关 `desktopContextPrompt`（桌面 Context Prompt）。
 
 不再有开关的能力（**BREAKING**，见 `docs/specs/flatten-provider-zones.md`）：
 
@@ -10,9 +10,10 @@
 ## 事实源与所有权
 
 - **持久化唯一所有者**：`@zcode/services` 的 `settingService`（`packages/services/src/setting/settingService.ts`），唯一读写 `~/.zcode/v2/setting.json` 的组件。
-- **运行时策略所有者**：`@zcode/shared` 的 `officialPlatformPolicy` 进程级开关；业务服务、网络拦截与 UI 只读该策略，禁止调用 `setOfficialServiceSwitches`。
+- **运行时策略所有者**：`@zcode/shared` 的 `officialPlatformPolicy` 进程级开关；业务服务、网络拦截与 UI 只读该策略，禁止调用 `setOfficialServiceSwitches`。`OFFICIAL_SERVICE_KEYS` 只包含联网服务 `marketplace` / `clientConfig`；`desktopContextPrompt` 只登记在完整设置开关集合 `OFFICIAL_SETTINGS_SWITCH_KEYS` 中，不参与官方平台 URL 放行与 `ZCODIUM_ENABLE_OFFICIAL_*` env 映射。
 - **schema 所有者**：`@zcode/shared` 的 `validationAppSettings`。`appSettingsSchema`（存储读取/写盘）与 `appSettingsPatchSchema`（更新入参）必须都登记 `officialServices`，使用同一 `officialServiceSwitchesSchema` 形状；字段可选，缺省视为全部关闭。
-- 开关只决定“本进程是否允许连接对应官方平台功能”，不改变各业务服务的数据所有者、接口或本地状态。
+- `desktopContextPrompt` 不是联网开关：它只控制 Desktop Agent 是否以 `zcode_desktop` 呈现面启动（即是否向 system prompt 注入 Desktop Context 段），不发起官方平台请求；运行时由 Desktop Main 读取并注入 Host env。
+- 联网开关只决定“本进程是否允许连接对应官方平台功能”，不改变各业务服务的数据所有者、接口或本地状态。
 
 ## 投影路径（只有两条）
 
@@ -64,6 +65,7 @@ Host spawn agent（每次 spawn 都读当前设置）
 - 本地市场记录与缓存不主动删除：重新打开开关后（Host 过滤即时解除）公开分段恢复可见；无需重启应用。
 - 该展示投影以 Host 的实时开关为准（`settingService.get` 投影）；agent 侧刷新/下载仍以 agent env 投影为准（重启应用后生效）。
 - **clientConfig**：只负责客户端配置与启动预热数据（`clientConfigService`）。**不覆盖 Provider 模板**——模型预设以内置配置为唯一事实源，CDN 模板下载链路不恢复（与“builtin json 是 builtin Provider 唯一事实源、CDN 只作套餐模板投递通道”的架构决策冲突）。
+- **desktopContextPrompt**：本地呈现功能开关，默认关闭。Desktop Main 在启动时及收到设置同步后读取 `officialServices.desktopContextPrompt`，Host fork 时同步注入 `ZCODE_DESKTOP_CONTEXT_PROMPT_ENABLED=1|0`；开启时 Desktop 本地及 Desktop-attached Remote Host 的 Agent 以 `--surface desktop` 启动并注入 `ZCode Desktop Context` system section，关闭时保持 `terminal`。该开关直接决定呈现面，不再依赖服务端 `/api/v1/client/configs` 的 `desktopContextPrompt` 灰度或 `clientConfig` 联网开关。运行中的 Host/Agent 不热切换，新 Host 创建后或重启应用生效。
 - **官方平台 URL 的三层裁决**：`marketplace` / `clientConfig` 命中登记路径且开关开启才放行；命中已下线功能的路径恒拦截；未登记路径（含已下线的分享）恒拦截。已下线路径的正则保留在 `officialPlatformPolicy` 的独立表里，只为让报错精确指向具体功能，而不是含糊的“已下线或未登记”。匹配顺序上已下线表优先：`account` 的 `client/claim` 会被 `clientConfig` 的 `client` 前缀吞掉，反过来会让套餐认领路径在 clientConfig 开启时被误放行。
 - **account（原说明，能力已下线）**：浏览器授权登录入口原本只在用户主动打开的模型设置页（provider 详情）提供；OAuth 流程与 CLI 一致（浏览器授权 + Host 轮询 + deep link 回调）。能力已随去智谱化移除，`oauthService` 的相关入口恒返回未接入态或抛“已下线”，UI 不再提供入口。
 
@@ -92,3 +94,4 @@ Host spawn agent（每次 spawn 都读当前设置）
 7. account 浏览器登录：能力已下线，模型设置页不再提供该入口。
 8. marketplace 关闭态：Host overview 过滤官方市场与官方候选插件并注入 `officialMarketplaceEnabled=false`；“公开”分段为空并展示开关引导文案；已安装列表保留；打开/关闭切换即时生效（Host 实时开关），无需重启。
 9. 回归测试：`appSettingsSchema` 保留字段、`update` 落盘、`get` 读回、跨进程投影、开关放行与真实业务入口、官方市场 seed 与 env 投影、关闭态公开投影过滤；`pnpm typecheck`、`pnpm lint`、架构检查通过。
+10. `desktopContextPrompt` 本地开关：`appSettingsSchema` / `appSettingsPatchSchema` 保留 `officialServices.desktopContextPrompt`；`normalizeOfficialServiceSwitches` 保留该值；打开后 Desktop Main 给新 Host 注入 `ZCODE_DESKTOP_CONTEXT_PROMPT_ENABLED=1`，Host 推导 `presentationSurface=desktop` 并给 Agent 追加 `--surface desktop`；关闭后注入 `=0` 保持 `terminal`；该开关不影响 `isOfficialPlatformEnabled()` 与官方平台 env 投影。

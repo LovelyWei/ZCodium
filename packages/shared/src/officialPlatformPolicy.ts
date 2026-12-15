@@ -11,6 +11,9 @@
 
 export type OfficialServiceKey = "marketplace" | "clientConfig";
 
+/** 设置页“Z.AI 服务”展示的全部开关键；desktopContextPrompt 是本地呈现开关，不属于联网策略。 */
+export type OfficialSettingsSwitchKey = OfficialServiceKey | "desktopContextPrompt";
+
 /** 随去智谱化移除的官方功能：没有开关，恒定不可用。 */
 export type RemovedOfficialServiceKey =
   | "account"
@@ -22,14 +25,22 @@ export type RemovedOfficialServiceKey =
 export interface OfficialServiceSwitches {
   marketplace: boolean;
   clientConfig: boolean;
+  desktopContextPrompt: boolean;
 }
 
 export const OFFICIAL_SERVICE_KEYS: readonly OfficialServiceKey[] = ["marketplace", "clientConfig"];
+
+/** 设置页全部开关键（含本地呈现功能）；联网策略只消费 OFFICIAL_SERVICE_KEYS。 */
+export const OFFICIAL_SETTINGS_SWITCH_KEYS: readonly OfficialSettingsSwitchKey[] = [
+  ...OFFICIAL_SERVICE_KEYS,
+  "desktopContextPrompt",
+];
 
 export function createDefaultOfficialServiceSwitches(): OfficialServiceSwitches {
   return {
     marketplace: false,
     clientConfig: false,
+    desktopContextPrompt: false,
   };
 }
 
@@ -40,7 +51,7 @@ export function normalizeOfficialServiceSwitches(input: unknown): OfficialServic
   const next = createDefaultOfficialServiceSwitches();
   if (input && typeof input === "object") {
     const source = input as Record<string, unknown>;
-    for (const key of OFFICIAL_SERVICE_KEYS) {
+    for (const key of OFFICIAL_SETTINGS_SWITCH_KEYS) {
       if (source[key] === true) {
         next[key] = true;
       }

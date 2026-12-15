@@ -2330,8 +2330,11 @@ const faIR: Record<string, string> = {
     "نشست مبدأ یافت نشد، یا دیگر با فیلتر فعلی فضای کاری مطابقت ندارد.",
   "settings.officialServicesTitle": "خدمات Z.AI",
   "settings.officialServices.title": "اتصال‌های خدمات Z.AI",
+  "settings.officialServices.desktopContextPrompt.desc":
+    "راهنمای ارائهٔ دسکتاپ (Gen UI و دستورهای ::code-comment) را به پرامپت سیستم ایجنت دسکتاپ تزریق می‌کند. فقط به‌صورت محلی و بدون اتصال به سرورهای Z.AI اجرا می‌شود؛ برای اعمال، برنامه را دوباره راه‌اندازی کنید.",
+  "settings.officialServices.desktopContextPrompt.title": "پرامپت زمینهٔ دسکتاپ",
   "settings.officialServices.description":
-    "این‌ها خدمات Z.AI (ZCode) هستند. روشن کردن هر یک به سرورهای Z.AI متصل می‌شود — مگر نیاز داشته باشید، خاموش نگه‌شان دارید. برخی قابلیت‌ها هنگام راه‌اندازی بارگذاری می‌شوند؛ پس از تغییر این کلیدها، برنامه را دوباره راه‌اندازی کنید.",
+    "این‌ها خدمات مرتبط با Z.AI (ZCode) هستند. سرویس‌های شبکه‌ای هنگام فعال‌سازی به سرورهای Z.AI متصل می‌شوند؛ پرامپت زمینهٔ دسکتاپ فقط محلی کار می‌کند. در صورت عدم نیاز خاموش بمانند. برخی قابلیت‌ها هنگام راه‌اندازی بارگذاری می‌شوند؛ پس از تغییر این کلیدها، برنامه را دوباره راه‌اندازی کنید.",
   "settings.officialServices.marketplace.title": "بازار افزونه‌ها و CDN Z.AI",
   "settings.officialServices.marketplace.desc":
     "دانلود افزونه‌ها و منابع از بازار افزونه‌ها و CDN Z.AI.",

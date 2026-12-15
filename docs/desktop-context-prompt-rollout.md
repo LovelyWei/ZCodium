@@ -1,7 +1,13 @@
 # Desktop Context Prompt 灰度裁决链路与首 Host 门禁
 
-> spec / 轨迹文档：服务端灰度（Desktop Context Prompt，简称 Desktop SP / DSP）如何决定 Agent
-> 是否输出 `::code-comment` 指令；以及 CR-01 修复的"首个 Host 创建时灰度裁决无生效路径"问题。
+> 现状更新：Desktop Main 已改为读取本地设置开关 `officialServices.desktopContextPrompt`
+> （设置 → Z.AI 服务 → 桌面 Context Prompt），不再请求 `/api/v1/client/configs` 的
+> `desktopContextPrompt` 灰度；`desktopContextPromptRollout.ts` 与相关 rollout 测试保留作历史参考。
+> 当前行为规范见 `docs/desktop/zcode-desktop-context.md`。
+>
+> 以下为原服务端灰度与 CR-01 首 Host 门禁的轨迹记录：服务端灰度（Desktop Context Prompt，简称
+> Desktop SP / DSP）如何决定 Agent 是否输出 `::code-comment` 指令；以及首个 Host 创建时灰度裁决
+> 无生效路径的修复说明。
 
 ## 1. 背景：什么是 Desktop Context Prompt
 

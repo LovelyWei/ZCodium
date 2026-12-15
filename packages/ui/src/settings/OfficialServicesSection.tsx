@@ -1,15 +1,20 @@
-import type { OfficialServiceKey, OfficialServiceSwitches } from "@zcode/shared";
+import {
+  OFFICIAL_SETTINGS_SWITCH_KEYS,
+  type OfficialServiceSwitches,
+  type OfficialSettingsSwitchKey,
+} from "@zcode/shared";
 import { Switch } from "@/components/ui/switch.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js";
 
 interface OfficialServicesSettingsSectionProps {
   switches?: Partial<OfficialServiceSwitches>;
-  onToggle: (key: OfficialServiceKey, enabled: boolean) => void;
+  onToggle: (key: OfficialSettingsSwitchKey, enabled: boolean) => void;
 }
 
 /** 展开顺序即页面顺序；对话分享与随去智谱化下线的 5 个能力都不在此列。 */
-const OFFICIAL_SERVICE_FEATURES: readonly OfficialServiceKey[] = ["marketplace", "clientConfig"];
+const OFFICIAL_SERVICE_FEATURES: readonly OfficialSettingsSwitchKey[] =
+  OFFICIAL_SETTINGS_SWITCH_KEYS;
 
 export function OfficialServicesSettingsSection({
   switches,

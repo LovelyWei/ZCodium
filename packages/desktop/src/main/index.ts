@@ -13,10 +13,7 @@ import {
   configureDatabaseStartupQuit,
 } from "./databaseStartupRelay.js";
 import { ensureDesktopDeviceMidSync } from "./desktopDeviceMid.js";
-import {
-  createDesktopContextPromptRollout,
-  createElectronDesktopContextPromptConfigFetcher,
-} from "./desktopContextPromptRollout.js";
+import { resolveDesktopContextPromptSwitchEnabled } from "./desktopContextPromptRollout.js";
 import { buildBrowserViewCloseTabNotification } from "./browserView/browserCloseTabNotification.js";
 import { BrowserGuestManager } from "./browserView/browserGuestManager.js";
 import { createElectronBrowserWebmRecorder } from "./browserView/electronBrowserWebmRecorder.js";
@@ -655,11 +652,18 @@ const UPDATE_STATUS_WINDOW_READY_HEIGHT = UPDATE_STATUS_WINDOW_PROGRESS_HEIGHT -
 const UPDATE_STATUS_WINDOW_TRAFFIC_LIGHT_POSITION = { x: 10, y: 10 } as const;
 const mainSettingService = createSettingService();
 
-// 官方服务开关：启动时读一次设置。settingService.get 会把开关投影到本进程策略（缺省全关），
-// 设置页变更由同一个 settingService.update 即时投影，这里不再单独维护第二份加载逻辑。
-void mainSettingService.get().catch((error) => {
-  logger.warn("[settings] initial official service switches read failed", error);
-});
+// 桌面 Context Prompt 本地开关（设置 → Z.AI 服务）：Main 在 Host fork 时同步读取，
+// 不能等网络或设置 RPC；启动时恢复磁盘值，设置页切换经 syncAppSettings 后重新读取。
+// 读取失败按关闭处理，保持审计版默认不开启桌面呈现面。
+let desktopContextPromptSwitchEnabled = false;
+const desktopContextPromptSettingsReady = mainSettingService
+  .get()
+  .then((settings) => {
+    desktopContextPromptSwitchEnabled = resolveDesktopContextPromptSwitchEnabled(settings);
+  })
+  .catch((error) => {
+    logger.warn("[settings] initial official service switches read failed", error);
+  });
 
 async function resolveCurrentZCodeEndpointOrigin() {
   return resolveZCodeEndpointOrigin({
@@ -668,24 +672,13 @@ async function resolveCurrentZCodeEndpointOrigin() {
     overrideOrigin: (await mainSettingService.get()).zcodeEndpointOrigin,
   });
 }
-let desktopContextPromptRollout: ReturnType<typeof createDesktopContextPromptRollout> | undefined;
 function resolveDesktopContextPromptEnabledForHost(): boolean {
-  const rollout = desktopContextPromptRollout;
-  if (!rollout) {
-    return false;
-  }
-  // Host 创建时顺便触发过期刷新，但只读取当前快照；网络请求不能阻塞 Local/Remote Host。
-  void rollout.refresh();
-  return rollout.getSnapshot().enabled;
+  return desktopContextPromptSwitchEnabled;
 }
 
-// 首个 Host 创建前的有界灰度裁决门。Host/Agent 的 presentation surface 在进程启动时
-// 冻结（services/node.ts 顶层 const + CLI --surface），而灰度请求是旁路、不阻塞 Host。若首个
-// Host fork 早于请求 resolve，成功结果（enabled:true）对已冻结的 Host/Agent 无可达生效路径。
-// 这里给"成功结果"一条有界的生效路径：首 Host fork 前 await 一次裁决（≤2s），失败/超时仍按当前
-// 快照继续（desktopContextPrompt fail-open）。first-only 永久
-// latch——后续 Host fork await 已 resolve 的 promise（近乎 0ms），且各 resolve*ForHost()
-// 同步读取已被刷新的 live 快照。
+// Host/Agent 的 presentation surface 在进程启动时冻结（services/node.ts 顶层 const + CLI --surface）。
+// 首个 Host fork 前等待本地设置文件读取完成，避免开关值还没恢复就把首 Host 冻成 terminal；
+// 本地读取通常远低于 2 秒，超时仍按当前值（默认关闭）继续，不阻塞 Local/Remote Host。
 const DESKTOP_FIRST_HOST_SPAWN_DECISION_TIMEOUT_MS = 2_000;
 let firstHostSpawnDecisionPromise: Promise<void> | null = null;
 function awaitFirstHostSpawnDecision(): Promise<void> {
@@ -693,23 +686,27 @@ function awaitFirstHostSpawnDecision(): Promise<void> {
     return firstHostSpawnDecisionPromise;
   }
   firstHostSpawnDecisionPromise = (async () => {
-    const rollout = desktopContextPromptRollout;
-    if (!rollout) {
-      return;
-    }
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
-      const decision = await rollout.awaitFirstDecision(
-        DESKTOP_FIRST_HOST_SPAWN_DECISION_TIMEOUT_MS,
-      );
+      await Promise.race([
+        desktopContextPromptSettingsReady,
+        new Promise<void>((resolve) => {
+          timeout = setTimeout(resolve, DESKTOP_FIRST_HOST_SPAWN_DECISION_TIMEOUT_MS);
+          timeout.unref?.();
+        }),
+      ]);
       logger.info("[desktop-context-prompt] first host spawn decision resolved", {
-        enabled: decision.enabled,
-        configVersion: decision.configVersion,
+        enabled: desktopContextPromptSwitchEnabled,
       });
     } catch (error) {
-      // awaitFirstDecision 永不 reject（refresh 内部已 catch + timeout 回退快照），此处仅兜底。
-      logger.warn("[desktop-context-prompt] first host spawn decision failed, fail-open", {
+      // desktopContextPromptSettingsReady 已 catch；此处仅兜底，保持 fail-closed 关闭。
+      logger.warn("[desktop-context-prompt] first host spawn decision failed, fail-closed", {
         error,
       });
+    } finally {
+      if (timeout !== undefined) {
+        clearTimeout(timeout);
+      }
     }
   })();
   return firstHostSpawnDecisionPromise;
@@ -868,16 +865,6 @@ const readHelpConfig = createDesktopHelpConfigReader({
   getClientLanguage: () => currentApplicationLocale,
   resolveEndpointOrigin: resolveCurrentZCodeEndpointOrigin,
 });
-const electronClientConfigsFetcher = createElectronDesktopContextPromptConfigFetcher({
-  appVersion: ZCODE_VERSION || app.getVersion(),
-  deviceMid,
-  getClientLanguage: () => currentApplicationLocale,
-  resolveEndpointOrigin: resolveCurrentZCodeEndpointOrigin,
-});
-desktopContextPromptRollout = createDesktopContextPromptRollout({
-  fetchConfig: electronClientConfigsFetcher,
-  logger,
-});
 
 function extractOpenWorkspacePathFromDeepLinkUrl(url: string): string | null {
   try {
@@ -1006,13 +993,19 @@ function syncImmediateAppSettings(patch: Partial<AppSettings>) {
   }
 
   if (patch.officialServices !== undefined) {
-    // 官方服务开关是进程级策略：renderer 已完成落盘（useSettings.update 先 await
-    // settingService.update 再走本通道）。main 重读设置并投影（get 内部统一投影），
-    // 使 webRequest 拦截在本次会话内按新开关放行/拦截，不必重启；再广播让其他窗口的
-    // Host 重新读取设置。不能直接采用 patch 值，部分 patch 会把其他已打开开关归一为关闭。
+    // officialServices 变更：renderer 已完成落盘（useSettings.update 先 await
+    // settingService.update 再走本通道）。main 重读落盘后的完整设置，同步桌面 Context Prompt
+    // 本地开关并广播，让其它窗口的 UI 与各自 Host 重新读取设置；不直接采用 patch 值，避免部分
+    // patch 把其它已打开开关归一为关闭。
     void mainSettingService.get().then(
-      () => broadcastSettingsChangedToWindows(),
-      (error) => logger.warn("[settings] official service switches sync failed", error),
+      (settings) => {
+        desktopContextPromptSwitchEnabled = resolveDesktopContextPromptSwitchEnabled(settings);
+        broadcastSettingsChangedToWindows();
+      },
+      (error) => {
+        desktopContextPromptSwitchEnabled = false;
+        logger.warn("[settings] official service switches sync failed", error);
+      },
     );
   }
 
@@ -2001,8 +1994,7 @@ app.whenReady().then(async () => {
       ? { registryMaxEntries: Number(process.env.ZCODE_E2E_PLUGIN_SANDBOX_MAX_ENTRIES) }
       : {}),
   });
-  // Electron 的 net.request 只能在 app ready 后使用；灰度请求仍是旁路预热，不阻塞首个 Host。
-  void desktopContextPromptRollout?.refresh();
+  // 桌面 Context Prompt 由本地设置开关控制，不发起远端灰度请求。
   installBrowserLocalPreview(session.fromPartition(EMBEDDED_BROWSER_PARTITION));
   installBrowserRestoreBootstrapProtocol(
     session.fromPartition(EMBEDDED_BROWSER_PARTITION).protocol,

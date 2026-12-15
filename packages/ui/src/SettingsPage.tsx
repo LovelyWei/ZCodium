@@ -16,7 +16,7 @@ import type {
   UsageEntitlementSnapshot,
   UserInfo,
   ZCodeInteractionBehavior,
-  OfficialServiceKey,
+  OfficialSettingsSwitchKey,
 } from "@zcode/shared";
 import { normalizeOfficialServiceSwitches } from "@zcode/shared";
 import {
@@ -888,7 +888,7 @@ export function SettingsPage({
     [updateSharedSettings],
   );
   const handleOfficialServiceToggle = useCallback(
-    (key: OfficialServiceKey, enabled: boolean) => {
+    (key: OfficialSettingsSwitchKey, enabled: boolean) => {
       const next = normalizeOfficialServiceSwitches({
         ...(sharedSettings?.officialServices ?? {}),
         [key]: enabled,

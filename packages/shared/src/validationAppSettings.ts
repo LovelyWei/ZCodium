@@ -505,10 +505,12 @@ function migrateLegacyWorkspaceSession(value: unknown): unknown {
 /** 官方平台服务开关；缺省全部关闭。
  * 对话分享已永久下线；account / feedback / codingPlan / officialMcp / offPeak 随去智谱化移除，
  * 不再登记字段——存量用户已存的这些键会在写盘时被 zod strip，属于预期的 BREAKING 行为。
+ * desktopContextPrompt 是本地呈现开关（与联网服务共用该分组），不参与官方平台 URL 放行。
  */
 export const officialServiceSwitchesSchema = z.object({
   marketplace: z.boolean().optional(),
   clientConfig: z.boolean().optional(),
+  desktopContextPrompt: z.boolean().optional(),
 });
 
 const appSettingsObjectSchema = z.object({
