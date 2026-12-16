@@ -5,7 +5,7 @@
 - 固定官方源码：`zai-org/ZCode@3c5b227649371507ddc4eb46ac5133afe6db1cab`，package 版本 3.16.2，无同名官方 tag。
 - 本仓起点：`61eef508`，开发分支 `feat/upstream-project-parity`。最初实现阶段没有发布授权；2026-10-24 用户已明确授权发布新版，现按 `1.17.0` 进入 PR/发布流程，不覆盖公开 v1.16.3。发布成功与否以实际 GitHub Release 和资产验证结果为准。
 - 产品合同见 [spec](../superpowers/specs/2026-10-23-zcodium-upstream-parity.md)，远端/手机接缝见 [交接记录](project-parity-seams-handoff.md)。
-- 保留 ZCodium、MIT、`.zcodium` 数据根、官方服务开关及遥测剥离。没有恢复官方账号、购买、分享或公网 relay。
+- 保留 ZCodium、MIT、`.zcode` 数据根、官方服务开关及遥测剥离。没有恢复官方账号、购买、分享或公网 relay。
 
 ## 自动化结果
 

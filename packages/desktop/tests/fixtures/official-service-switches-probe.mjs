@@ -231,7 +231,7 @@ if (mode === "baseline") {
     officialServices: WRITE_PATCH,
   }).officialServices?.account;
   await service.update({ officialServices: WRITE_PATCH });
-  const disk = JSON.parse(readFileSync(join(home, ".zcodium", "v2", "setting.json"), "utf8"));
+  const disk = JSON.parse(readFileSync(join(home, ".zcode", "v2", "setting.json"), "utf8"));
   result.diskMarketplace = disk.officialServices?.marketplace;
   result.diskClientConfig = disk.officialServices?.clientConfig;
   result.diskAccount = disk.officialServices?.account;

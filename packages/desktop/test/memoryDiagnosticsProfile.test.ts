@@ -68,14 +68,14 @@ it("exports diagnostics only from its profile and projects both feedback ZIPs", 
   try {
     const rootA = join(root, "home-A");
     const rootB = join(root, "data-B");
-    const fallback = join(rootA, ".zcodium", "cli", "memory-diagnostics");
-    const custom = join(rootB, ".zcodium", "cli", "memory-diagnostics", "profile-v1");
+    const fallback = join(rootA, ".zcode", "cli", "memory-diagnostics");
+    const custom = join(rootB, ".zcode", "cli", "memory-diagnostics", "profile-v1");
     home.mockReturnValue(rootA);
     setDataBaseDir(rootB);
     await seed(custom, own);
     await seed(join(fallback, "profile-v1"), other);
     await seed(fallback, legacy);
-    const homeCliLog = join(rootA, ".zcodium", "cli", "log");
+    const homeCliLog = join(rootA, ".zcode", "cli", "log");
     await mkdir(homeCliLog, { recursive: true });
     await writeFile(join(homeCliLog, "cli.log"), "existing CLI log");
     const feedback = createFeedbackService({
@@ -123,7 +123,7 @@ it("exports diagnostics only from its profile and projects both feedback ZIPs", 
       Object.keys(await readZip((await compact()).path)).filter((key) =>
         key.includes("/memory-diagnostics/"),
       ),
-    ).toEqual([`.zcodium/cli/memory-diagnostics/${recordName(other)}`]);
+    ).toEqual([`.zcode/cli/memory-diagnostics/${recordName(other)}`]);
   } finally {
     setDataBaseDir(null);
     await rm(root, { recursive: true, force: true });

@@ -131,7 +131,7 @@ function resolveUserHomeDir(): string {
 }
 
 function getUserZcodeSkillRoot(): string {
-  return join(resolveUserHomeDir(), ".zcodium", "skills");
+  return join(resolveUserHomeDir(), ".zcode", "skills");
 }
 
 function getUserAgentsSkillRoot(): string {

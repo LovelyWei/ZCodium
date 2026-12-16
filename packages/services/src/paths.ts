@@ -70,7 +70,7 @@ export function setDataRootPathOverride(dir: string | null): void {
   _dataRootOverride = dir?.trim() || null;
 }
 
-/** {dataBaseDir}/.zcodium —— 与官方 ZCode 客户端的 ~/.zcode 命名空间隔离。 */
+/** {dataBaseDir}/.zcode —— 恢复为上游/工具链通用的用户级数据根目录名。 */
 export function getZCodeDataRootDir(): string {
   if (_dataRootOverride) return _dataRootOverride;
   return join(getDataBaseDir(), ZCODE_DATA_ROOT_DIR_NAME);

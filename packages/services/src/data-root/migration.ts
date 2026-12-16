@@ -1,6 +1,7 @@
 /**
- * 旧数据根（{base}/.zcode）探测与复制迁移。
+ * 旧数据根（{base}/.zcodium）探测与复制迁移。
  *
+ * 目录名已还原为 `.zcode`；`.zcodium` 仅作为迁移来源兼容读取。
  * 迁移只在用户确认（桌面决策/再次导入）或显式非交互策略（ZCODIUM_DATA_ROOT_ACTION=migrate）
  * 下执行；复制而非移动，旧根保留。复制先进入同卷 staging，成功后 rename 原子落位。
  */
@@ -13,6 +14,7 @@ import {
   DATA_ROOT_MANIFEST_FILE_NAME,
   DATA_ROOT_MANIFEST_SCHEMA_VERSION,
   DATA_ROOT_PRODUCT_ID,
+  LEGACY_DATA_ROOT_MANIFEST_FILE_NAME,
   LEGACY_ZCODE_DATA_ROOT_DIR_NAME,
   ZCODE_DATA_ROOT_DIR_NAME,
   type DataRootManifest,
@@ -55,7 +57,7 @@ function expandHomeDir(value: string): string {
 
 /**
  * 探测可迁移的旧数据根候选：
- * 1. 当前 base 的 {base}/.zcode（主候选）；
+ * 1. 当前 base 的 {base}/.zcodium（主候选）；
  * 2. 旧根 setting.json 中 dataBaseDir 指向的其它 base（一层，不递归）。
  */
 export function discoverLegacyDataRootCandidates(baseDir: string): LegacyDataRootCandidate[] {
@@ -66,7 +68,7 @@ export function discoverLegacyDataRootCandidates(baseDir: string): LegacyDataRoo
     candidates.push({ baseDir, legacyRoot: primaryLegacyRoot, isPrimaryBase: true });
     seen.add(resolve(primaryLegacyRoot));
   }
-  // 旧版设置里的自定义数据目录：其 .zcode 同样是用户真实数据，纳入候选。
+  // 旧版设置里的自定义数据目录：其 .zcodium 同样是用户真实数据，纳入候选。
   const configuredBaseDir = readLegacyDataBaseDirFromSettings(primaryLegacyRoot);
   if (configuredBaseDir) {
     const customBase = resolve(expandHomeDir(configuredBaseDir));
@@ -151,7 +153,8 @@ async function copyTree(srcDir: string, destDir: string, options: CopyTreeOption
     if (!entry.isFile()) {
       continue;
     }
-    if (shouldSkipTransientFile(entry.name)) {
+    // 旧归属文件不搬进新根：迁移完成后由 writeDataRootManifestIntoRoot 写新文件名。
+    if (shouldSkipTransientFile(entry.name) || entry.name === LEGACY_DATA_ROOT_MANIFEST_FILE_NAME) {
       continue;
     }
     let size = 0;

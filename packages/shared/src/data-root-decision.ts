@@ -28,7 +28,7 @@ export interface DataRootDecisionStatus {
   reason?: string;
   /** 发送 pending 的 base 目录。 */
   baseDir: string;
-  /** unowned/corrupt 时的冲突目录 {base}/.zcodium；absent 时为 undefined。 */
+  /** unowned/corrupt 时的冲突目录 {base}/.zcode；absent 时为 undefined。 */
   conflictingRoot?: string;
 }
 

@@ -12,8 +12,8 @@ P1a/P2，本 PR 不动。
 2. **deep link 协议**：`zcode://` → `zcodium://`。覆盖桌面协议注册
    （`setAsDefaultProtocolClient`）、Linux `.desktop` 注册、macOS finder
    工作流、OAuth redirectUri（dormant，随账号体系）与全部引用。
-3. **i18n 用户可见文案**：产品名 "ZCode" → "ZCodium"；数据目录提示中
-   过时的 `.zcode/v2` 修正为 `.zcodium/v2`（#13 遗留）。key 名、
+3. **i18n 用户可见文案**：产品名 "ZCode" → "ZCodium"；数据目录提示统一为
+   `.zcode/v2`（目录名已还原回 `.zcode`）。key 名、
    `.zcodeignore`（项目级文件）、Z.AI dormant 文案不动。
 4. **README / 文档**：产品名与命令统一为 zcodium；GitHub 链接保持上游
    ZCodium-project 不变。

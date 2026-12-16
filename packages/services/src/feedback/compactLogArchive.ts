@@ -24,7 +24,7 @@ export async function prepareCompactLogArchive(options?: {
     sources: [
       {
         directory: getCliMemoryDiagnosticsDir(),
-        archivePrefix: ".zcodium/cli/memory-diagnostics",
+        archivePrefix: ".zcode/cli/memory-diagnostics",
         contentPolicy: "cli-memory",
         onlyCurrentDay: false,
       },

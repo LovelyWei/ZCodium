@@ -1,5 +1,5 @@
 /**
- * 数据根归属文件（{base}/.zcodium/.zcodium-root.json）读写与冲突目录备份。
+ * 数据根归属文件（{base}/.zcode/.zcode-root.json）读写与冲突目录备份。
  *
  * 分层规则：本文件是唯一允许直接读写归属文件的位置；其它模块通过
  * initializer 暴露的接口获取状态，不得自行解析归属文件。
@@ -10,6 +10,7 @@ import {
   DATA_ROOT_MANIFEST_FILE_NAME,
   DATA_ROOT_MANIFEST_SCHEMA_VERSION,
   DATA_ROOT_PRODUCT_ID,
+  LEGACY_DATA_ROOT_MANIFEST_FILE_NAME,
   ZCODE_DATA_ROOT_DIR_NAME,
   parseDataRootManifest,
   type DataRootManifest,
@@ -20,7 +21,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** 数据根目录绝对路径（{base}/.zcodium）。 */
+/** 优先读新归属文件；兼容用户手工指向/复制旧根时残留的旧归属文件名。 */
+function resolveDataRootManifestPath(rootDir: string): string | null {
+  const manifestPath = join(rootDir, DATA_ROOT_MANIFEST_FILE_NAME);
+  if (existsSync(manifestPath)) return manifestPath;
+  const legacyManifestPath = join(rootDir, LEGACY_DATA_ROOT_MANIFEST_FILE_NAME);
+  return existsSync(legacyManifestPath) ? legacyManifestPath : null;
+}
+
+/** 数据根目录绝对路径（{base}/.zcode）。 */
 export function resolveDataRootDir(baseDir: string): string {
   return join(baseDir, ZCODE_DATA_ROOT_DIR_NAME);
 }
@@ -38,8 +47,8 @@ export function readDataRootStatus(baseDir: string): DataRootStatus {
   if (!existsSync(rootDir)) {
     return { kind: "absent" };
   }
-  const manifestPath = join(rootDir, DATA_ROOT_MANIFEST_FILE_NAME);
-  if (!existsSync(manifestPath)) {
+  const manifestPath = resolveDataRootManifestPath(rootDir);
+  if (!manifestPath) {
     return { kind: "unowned", reason: "manifest-missing", rootDir };
   }
   let raw: string;
@@ -79,7 +88,7 @@ export function writeDataRootManifestIntoRoot(rootDir: string, manifest: DataRoo
 }
 
 /**
- * 原子写归属文件到 {base}/.zcodium；归属文件已存在时覆盖（升级/导入场景由调用方决定语义）。
+ * 原子写归属文件到 {base}/.zcode；归属文件已存在时覆盖（升级/导入场景由调用方决定语义）。
  */
 export function writeDataRootManifest(baseDir: string, manifest: DataRootManifest): string {
   return writeDataRootManifestIntoRoot(resolveDataRootDir(baseDir), manifest);
@@ -100,7 +109,7 @@ function formatBackupTimestamp(date: Date): string {
 }
 
 /**
- * 把 {base}/.zcodium 整体备份为 {base}/.zcodium.<label>-<ts>，不删除、不合并。
+ * 把 {base}/.zcode 整体备份为 {base}/.zcode.<label>-<ts>，不删除、不合并。
  * 返回备份落点；目录不存在返回 null。
  */
 export function forfeitDataRootByLabel(baseDir: string, label: string): string | null {
@@ -121,8 +130,8 @@ export function forfeitDataRootByLabel(baseDir: string, label: string): string |
 }
 
 /**
- * unowned/corrupt 冲突目录整体备份让路：重命名为 .zcodium.unowned-<ts> /
- * .zcodium.corrupt-<ts>，不删除、不合并。返回备份落点；目录不存在返回 null。
+ * unowned/corrupt 冲突目录整体备份让路：重命名为 .zcode.unowned-<ts> /
+ * .zcode.corrupt-<ts>，不删除、不合并。返回备份落点；目录不存在返回 null。
  */
 export function forfeitConflictingDataRoot(
   baseDir: string,

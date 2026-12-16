@@ -1,22 +1,28 @@
-# Spec：用户级数据根归属、初始化与迁移（`.zcode` → `.zcodium`）
+# Spec：用户级数据根归属、初始化与迁移（`.zcodium` → `.zcode`）
 
-> 本 spec 取代旧版“自动迁移”方案。旧方案在 `~/.zcodium` 已存在（其它分支/产品遗留）
-> 时静默跳过迁移，且迁移失败后会被 logger 抢先创建新根导致永不重试；本方案以
-> **归属文件 + 用户决策 + 唯一初始化器** 解决这两个问题。
+> 本 spec 取代旧版“自动迁移”方案。数据根目录名已还原为上游/工具链通用的
+> `~/.zcode`；此前临时使用的 `~/.zcodium` 仅作为迁移/导入来源兼容读取。
+> 保留 **归属文件 + 用户决策 + 唯一初始化器** 解决数据根合法性、零写入与可重试问题；
+> 同时减少与上游代码、文档、测试和外部工具链之间的路径冲突。
 
 ## 背景与目标
 
-1. ZCodium 与官方 ZCode 客户端、其它分支曾共用 `~/.zcode` / `~/.zcodium`，存在数据互踩。
-2. 数据根从 `.zcode` 收敛到 `.zcodium`，并满足：
-   - **归属识别**：`~/.zcodium` 是否属于本产品，不能凭“目录存在”判断；
+1. 仓库大量上游代码、文档和测试按 `~/.zcode` 编写；fork 曾把用户数据根改名为
+   `~/.zcodium` 以减少与官方 ZCode 客户端互踩，但每次上游同步都需要改动同一批
+   路径字面量，维护冲突频繁。
+2. 当前数据根为 `.zcode`，并满足：
+   - **归属识别**：`~/.zcode` 是否属于本产品，不能凭“目录存在”判断；
    - **用户知情**：旧数据是否带入由用户选择，只复制、不删除；
    - **零污染**：归属文件落盘前，正式根不允许任何写入；
    - **可重试**：迁移/初始化失败不阻断进程，且下一次启动状态可判定、可重试。
 
 ## 归属文件（合法性唯一依据）
 
-- 路径：`{base}/.zcodium/.zcodium-root.json`，`base` 默认 `homedir()`，
+- 路径：`{base}/.zcode/.zcode-root.json`，`base` 默认 `homedir()`，
   跟随 `ZCODE_DATA_BASE_DIR` 与设置中的 `dataBaseDir`。
+- 兼容读取：若 `.zcode` 根中只有旧命名空间遗留的 `.zcodium-root.json`
+  （例如用户用符号链接/手工复制把旧根指向新目录），仍按同一归属规则读取；
+  写入始终使用新文件名 `.zcode-root.json`，迁移时不会把旧归属文件搬进新根。
 - 内容：
 
 ```json
@@ -26,7 +32,7 @@
   "createdBy": "desktop",
   "createdAt": "2026-10-03T00:00:00.000Z",
   "firstSeenVersion": "3.15.0",
-  "migration": { "from": "~/.zcode", "at": "2026-10-03T00:00:00.000Z", "mode": "copy" }
+  "migration": { "from": "~/.zcodium", "at": "2026-10-03T00:00:00.000Z", "mode": "copy" }
 }
 ```
 
@@ -44,7 +50,7 @@
 | 状态      | 条件                                                   | 处理                                                |
 | --------- | ------------------------------------------------------ | --------------------------------------------------- |
 | `normal`  | 归属文件存在、可解析、product 匹配、schemaVersion 支持 | 复用，正常启动                                      |
-| `absent`  | `.zcodium` 不存在                                      | 有旧根 → 桌面决策；无旧根 → 直接初始化              |
+| `absent`  | `.zcode` 不存在                                        | 有旧根（`.zcodium`）→ 桌面决策；无旧根 → 直接初始化 |
 | `unowned` | 无归属文件，或 product 不匹配                          | 桌面决策（先备份让路）；无 UI 入口备份后全新        |
 | `corrupt` | 归属文件不可解析，或 schemaVersion 高于当前支持        | 同 unowned，但文案区分“损坏/版本不兼容”；不静默复用 |
 
@@ -107,11 +113,11 @@ main 模块加载
 
 ## 迁移与备份规则
 
-1. 冲突目录（unowned/corrupt 的 `.zcodium`）先整体重命名为
-   `{base}/.zcodium.unowned-<timestamp>`（corrupt 用 `.corrupt-`），不删除、不合并。
-2. 迁移源：默认 base 与旧 `setting.json` 中 `dataBaseDir` 指向的 base 下存在的 `.zcode`；
+1. 冲突目录（unowned/corrupt 的 `.zcode`）先整体重命名为
+   `{base}/.zcode.unowned-<timestamp>`（corrupt 用 `.corrupt-`），不删除、不合并。
+2. 迁移源：默认 base 与旧 `setting.json` 中 `dataBaseDir` 指向的 base 下存在的 `.zcodium`；
    V1 支持多候选逐一复制，候选为空则不显示“迁移”。
-3. 复制：同卷 staging `{base}/.zcodium.migrating-<uuid>` → `renameSync` 落位；
+3. 复制：同卷 staging `{base}/.zcode.migrating-<uuid>` → `renameSync` 落位；
    目标已存在时保留已知安全结果并发方完成；复制保留源文件权限（凭据文件 `0600`
    等不在迁移中被 umask 放宽）。
 4. 成功：写归属文件（含 `migration` 元数据）；deviceMid（`v2/telemetry-state.json`）
@@ -122,7 +128,7 @@ main 模块加载
 ## 再次导入（设置页，V1）
 
 - 入口：设置 → 数据存储路径区域。
-- 行为：从旧数据根的候选列出可导入项；确认后先备份现有 `.zcodium`，
+- 行为：从旧数据根的候选列出可导入项；确认后先备份现有 `.zcode`，
   再执行复制并写归属（`migration.mode = "import"`）；完成后重启。
 - 冲突策略：不合并，整体替换（备份保留）。导入失败时错误信息必须携带备份落点，
   便于用户手动恢复。
@@ -144,25 +150,26 @@ main 模块加载
 - 移除 `migrateLegacyZCodeDataRoot()` 及其四处自动调用（desktop bootstrap、main、
   CLI main、server 入口、zcode-server-cli core）；迁移只能在决策/导入流程中执行。
 - `LEGACY_MIGRATION_MARKER_FILE`（`.migrated-to-zcodium`）废弃，由归属文件承担完成标记。
-- 路径字面量收敛：所有用户级数据根拼接统一走初始化器 API，禁止模块内直接拼 `.zcodium`。
+- 路径字面量收敛：所有用户级数据根拼接统一走初始化器 API，禁止模块内直接拼 `.zcode`。
 
 ## 已知边界（本期不解决，发布说明覆盖）
 
-- Preview（`dev.zcodium.app.preview`）与正式版共用 `~/.zcodium` 且归属互认；
+- Preview（`dev.zcodium.app.preview`）与正式版共用 `~/.zcode` 且归属互认；
   渠道数据隔离不在本期范围。
-- 官方 ZCode 客户端继续使用 `~/.zcode`；复制后两边数据各自演化，不提供自动同步。
+- 官方 ZCode 客户端同样使用 `~/.zcode`；目录名还原后两边共享该路径，不再提供
+  与官方客户端的命名空间隔离，请避免同时运行两个客户端写同一数据根。
 - 远端 SSH 主机：由远端 agent 供给的新二进制执行远端初始化/迁移；
-  旧版已安装的 `~/.zcode/server` 不保证被带走，供给流程会重新布局。
+  旧版已安装的 `~/.zcodium/server` 不保证被带走，供给流程会重新布局。
 - 迁移期间旧客户端若正在写 sqlite（WAL），快照可能缺最后几笔事务。
 - `ZCODE_HOME` 显式指向旧根时，相关 CUA 路径继续使用该目录（不在本期收敛）。
 
 ## 验收场景
 
-1. 全新机器（无 `.zcode`、无 `.zcodium`）→ 无弹窗，直接初始化，归属文件正确。
-2. 正常升级（`.zcode` 有数据、`.zcodium` 不存在）→ 弹窗 → 迁移 → 数据完整、
+1. 全新机器（无 `.zcode`、无 `.zcodium`）→ 无弹窗，直接初始化 `.zcode`，归属文件正确。
+2. 正常升级（`.zcodium` 有数据、`.zcode` 不存在）→ 弹窗 → 迁移 → `.zcode` 数据完整、
    旧根保留、归属含 migration 记录。
-3. 升级选全新 → 新根干净、旧根保留、设置可再次导入。
-4. 他产品残留（`.zcodium` 无归属文件）→ 弹窗 → 迁移/全新都先备份 `unowned-<ts>`。
+3. 升级选全新 → 新 `.zcode` 根干净、旧 `.zcodium` 保留、设置可再次导入。
+4. 他产品残留（`.zcode` 无归属文件）→ 弹窗 → 迁移/全新都先备份 `unowned-<ts>`。
 5. 已有合法根二次启动 → 不提示。
 6. 决策窗口关闭 → 应用退出、正式根零写入、下次重新提示。
 7. 迁移中强杀/失败 → 下次启动仍 pending、可重试、staging 清理。

@@ -2250,7 +2250,7 @@ const faIR: Record<string, string> = {
   "settings.taskAutoArchiveDays.option.30": "بایگانی پس از 30 روز",
   "settings.dataBaseDir": "مسیر ذخیره داده‌ها",
   "settings.dataBaseDirDescription":
-    "پوشه ریشه داده‌های برنامه (به‌طور پیش‌فرض پوشه خانه کاربر). داده‌های موجود به مکان جدید کپی می‌شوند. پسوند .zcodium/v2 قابل تغییر نیست.",
+    "پوشه ریشه داده‌های برنامه (به‌طور پیش‌فرض پوشه خانه کاربر). داده‌های موجود به مکان جدید کپی می‌شوند. پسوند .zcode/v2 قابل تغییر نیست.",
   "settings.dataBaseDirPlaceholder": "پیش‌فرض: پوشه خانه کاربر",
   "settings.dataBaseDirBrowse": "انتخاب پوشه",
   "settings.dataBaseDirSave": "ذخیره",

@@ -14,10 +14,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DATA_ROOT_MANIFEST_FILE_NAME } from "@zcode/shared";
+import { DATA_ROOT_MANIFEST_FILE_NAME, LEGACY_DATA_ROOT_MANIFEST_FILE_NAME } from "@zcode/shared";
 
 // 迁移函数单测：候选探测、大小统计、复制落位、取消清理。
-// 所有操作只发生在临时目录；不触碰真实 HOME 与 /.zcode。
+// 所有操作只发生在临时目录；不触碰真实 HOME 与用户数据根。
 
 async function loadMigration() {
   return import("../src/data-root/migration.js");
@@ -28,7 +28,7 @@ function makeBase() {
 }
 
 function seedLegacy(base: string): string {
-  const legacy = join(base, ".zcode");
+  const legacy = join(base, ".zcodium");
   mkdirSync(join(legacy, "v2"), { recursive: true });
   mkdirSync(join(legacy, "cli", "db"), { recursive: true });
   writeFileSync(join(legacy, "v2", "setting.json"), '{"marker":"legacy"}');
@@ -76,9 +76,10 @@ test("executeDataRootCopyMigration：完整复制、跳过快照文件、旧根�
   const base = makeBase();
   try {
     const legacy = seedLegacy(base);
-    // 原子写中间态与锁文件不应被带入新根。
+    // 原子写中间态与锁文件不应被带入新根；旧归属文件名也不应搬进新根。
     writeFileSync(join(legacy, "v2", "setting.json.lock"), "lock");
     writeFileSync(join(legacy, "v2", "setting.json.123.tmp"), "tmp");
+    writeFileSync(join(legacy, LEGACY_DATA_ROOT_MANIFEST_FILE_NAME), "{}");
     // 符号链接在 Windows 非提权环境会复制失败，统一跳过。
     try {
       symlinkSync(join(legacy, "v2", "setting.json"), join(legacy, "v2", "link.json"));
@@ -96,11 +97,12 @@ test("executeDataRootCopyMigration：完整复制、跳过快照文件、旧根�
 
     assert.equal(result.ok, true);
     if (!result.ok) return;
-    const nextRoot = join(base, ".zcodium");
+    const nextRoot = join(base, ".zcode");
     assert.equal(readFileSync(join(nextRoot, "v2", "setting.json"), "utf8"), '{"marker":"legacy"}');
     assert.equal(readFileSync(join(nextRoot, "cli", "db", "db.sqlite"), "utf8"), "db-bytes");
     assert.equal(existsSync(join(nextRoot, "v2", "setting.json.lock")), false);
     assert.equal(existsSync(join(nextRoot, "v2", "setting.json.123.tmp")), false);
+    assert.equal(existsSync(join(nextRoot, LEGACY_DATA_ROOT_MANIFEST_FILE_NAME)), false);
     // 复制而非移动：旧根原样保留。
     assert.equal(existsSync(join(legacy, "v2", "setting.json")), true);
     const manifest = JSON.parse(readFileSync(join(nextRoot, DATA_ROOT_MANIFEST_FILE_NAME), "utf8"));
@@ -131,9 +133,9 @@ test("executeDataRootCopyMigration：取消时清理 staging 且目标不落位"
     assert.equal(result.ok, false);
     if (result.ok) return;
     assert.equal(result.cancelled, true);
-    assert.equal(existsSync(join(base, ".zcodium")), false);
+    assert.equal(existsSync(join(base, ".zcode")), false);
     assert.equal(
-      readdirSync(base).some((name) => name.startsWith(".zcodium.migrating-")),
+      readdirSync(base).some((name) => name.startsWith(".zcode.migrating-")),
       false,
     );
   } finally {
@@ -159,7 +161,7 @@ test(
       });
       assert.equal(result.ok, true);
       if (!result.ok) return;
-      const copiedPath = join(base, ".zcodium", "v2", "credentials.json");
+      const copiedPath = join(base, ".zcode", "v2", "credentials.json");
       assert.equal(statSync(copiedPath).mode & 0o777, 0o600);
     } finally {
       rmSync(base, { recursive: true, force: true });

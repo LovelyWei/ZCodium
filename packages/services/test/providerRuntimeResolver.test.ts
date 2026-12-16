@@ -276,11 +276,11 @@ describe("packaged desktop CLI isolation (#106)", () => {
     });
     expect(realpathSync(packagedCommand?.args[0] ?? "")).toBe(realpathSync(bundledCli));
 
-    // 打包态负夹具：随包资源缺失时不静默回退到 cwd 源码产物或 ~/.zcodium/server/agents。
+    // 打包态负夹具：随包资源缺失时不静默回退到 cwd 源码产物或 ~/.zcode/server/agents。
     rmSync(bundledCli, { force: true });
-    mkdirSync(join(sandbox, ".zcodium", "server", "agents", "glm"), { recursive: true });
+    mkdirSync(join(sandbox, ".zcode", "server", "agents", "glm"), { recursive: true });
     writeFileSync(
-      join(sandbox, ".zcodium", "server", "agents", "glm", "zcode.cjs"),
+      join(sandbox, ".zcode", "server", "agents", "glm", "zcode.cjs"),
       "console.log('user-dir-cli');\n",
     );
     expect(findZCodeAgentRuntimeNodeBundle()).toBeNull();

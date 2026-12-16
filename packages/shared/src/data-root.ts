@@ -1,20 +1,23 @@
 /**
- * ZCodium 用户级数据根（~/.zcodium）与归属文件契约。
+ * ZCodium 用户级数据根（~/.zcode）与归属文件契约。
  *
- * 与官方 ZCode 客户端的 ~/.zcode 命名空间隔离，双方互不读写。
- * 旧值 .zcode 仅供一次性迁移逻辑使用；工作区项目级 .zcode 目录
+ * 目录名已还原为上游/工具链通用的 `.zcode`；旧版曾使用的 `.zcodium` 仅作为
+ * 迁移来源兼容读取，不再作为正式根写入。工作区项目级 .zcode 目录
  * （项目内 skills/commands/plugins/config）属于项目命名空间，不受本常量影响。
  *
- * 归属文件 {base}/.zcodium/.zcodium-root.json 是数据根合法性的唯一依据：
+ * 归属文件 {base}/.zcode/.zcode-root.json 是数据根合法性的唯一依据：
  * - 存在、可解析、product 匹配、schemaVersion 支持 → 复用；
  * - 缺失 / product 不匹配 → unowned（先备份让路）；
  * - 不可解析 / schemaVersion 过新 → corrupt（不静默复用）。
  */
-export const ZCODE_DATA_ROOT_DIR_NAME = ".zcodium";
-export const LEGACY_ZCODE_DATA_ROOT_DIR_NAME = ".zcode";
+export const ZCODE_DATA_ROOT_DIR_NAME = ".zcode";
+/** 旧版 ZCodium 数据根目录名；仅作为迁移/导入来源，不再作为正式根写入。 */
+export const LEGACY_ZCODE_DATA_ROOT_DIR_NAME = ".zcodium";
 
 /** 归属文件名；放在数据根目录（不放 v2/），清除数据不会重置归属。 */
-export const DATA_ROOT_MANIFEST_FILE_NAME = ".zcodium-root.json";
+export const DATA_ROOT_MANIFEST_FILE_NAME = ".zcode-root.json";
+/** 旧版归属文件名；读取 `.zcode` 根时兼容已有的旧归属文件。 */
+export const LEGACY_DATA_ROOT_MANIFEST_FILE_NAME = ".zcodium-root.json";
 
 /** 归属文件/布局格式版本。读取到更高版本时按 corrupt 处理（禁止降级读取）。 */
 export const DATA_ROOT_MANIFEST_SCHEMA_VERSION = 1;

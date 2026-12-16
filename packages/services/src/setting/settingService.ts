@@ -221,8 +221,8 @@ export function createSettingServiceWithMigrations(): {
 } {
   // 原因：每次 IO 动态读 HOME 会让旧异步投影写进后来实例的目录。
   // 在实例创建时取值，既支持测试/Host 注入，也让读取、文件锁与替换始终同源。
-  // 审计版用户级数据根统一在 {dataBaseDir}/.zcodium；这里曾硬编码 ~/.zcode/v2，
-  // 导致设置与 tasks-index/凭据分裂到两个目录，且绕过 ZCODIUM_DATA_BASE_DIR 隔离。
+  // 用户级数据根统一在 {dataBaseDir}/.zcode；这里不再硬编码 HOME 下的固定路径，
+  // 避免设置与 tasks-index/凭据分裂，并保证 ZCODIUM_DATA_BASE_DIR 隔离生效。
   const settingsFile = join(getAppConfigDir(), "setting.json");
   const getSettingsFile = () => settingsFile;
   const getSettingsDir = () => dirname(settingsFile);

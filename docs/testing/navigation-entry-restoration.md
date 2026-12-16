@@ -83,7 +83,7 @@ Host 唯一持有归档；CLI 唯一持有存在性/标题/时间；workspaceKey
 ## E2E Handoff Notes / Unresolved Questions
 
 - NAV99 使用 case-local synthetic replay：真实 UI/已有 V4 helper 创建两条会话，收到固定 assistant 响应并完成后，才读取 CLI 分配的完整 sessionId 与实际 project_id。Host 的合法 meta_json、CLI 项目/会话身份、正文与组织态均由原生产 owner 生成；测试只读两个数据库，不再 INSERT/UPDATE 任何会话或任务。NAV104 仍为 provider policy=none，不受本次修正影响。
-- 两个 fixture 从 `@zcode/shared` 公开入口读取 `ZCODE_DATA_ROOT_DIR_NAME`（当前 `.zcodium`）；NAV99 的只读断言和 NAV104 的项目 fixture 路径统一为 `join(home, ZCODE_DATA_ROOT_DIR_NAME, ...)`：Host `v2/tasks-index.sqlite`，CLI `cli/db/db.sqlite`。不硬编码旧 `.zcode`，不创建旧根、不依赖迁移搬运。
+- 两个 fixture 从 `@zcode/shared` 公开入口读取 `ZCODE_DATA_ROOT_DIR_NAME`（当前 `.zcode`）；NAV99 的只读断言和 NAV104 的项目 fixture 路径统一为 `join(home, ZCODE_DATA_ROOT_DIR_NAME, ...)`：Host `v2/tasks-index.sqlite`，CLI `cli/db/db.sqlite`。不硬编码目录名，不创建旧根、不依赖迁移搬运。
 - 测试入口候选为本包现有 WDIO，pending 显式 spec；下述公共 helper 路径和 release 测试桥前置条件尚未对齐，不能称这两个候选已运行通过。本次实际 release 包建议使用隔离 HOME + CDP 手动验收。无固定 sleep，以 DOM、落库与导航回执等待。
 - 不以 jsdom、390px 或 macOS 包冒充 Windows/真实手机/SSH；没有未决产品问题。
 
@@ -103,11 +103,11 @@ NAV99 仅允许 loopback replay Base URL 与 replay 模式，拒绝 capture/供�
 
 原始证据：session 临时目录 `nav99-cli-proof-jRNXIF/proof.json`、`nav99-cli-selfcheck.log` 和临时自检脚本 `nav99-cli-fixture-selfcheck.mts`。另启动现有 replay server，仅 loopback HTTP 执行两条主响应与两次标题响应，4/4 匹配，工件 `nav99-replay-smoke.json` / `.log`。根 typecheck、E2E tsc、lint（116 warnings / 0 errors）、architecture、NAV99 fixture check 通过；它们均不是 WDIO 运行证据。没有运行两个 pending WDIO 或新的 release 包，没有改 NAV104、#109、CI runner、版本及 release notes。
 
-- `packages/desktop/wdio.conf.ts` 与 `test/e2e/helpers/desktop-app.ts` 的公共 `E2E_STORAGE_ROOT` 仍写死 `.zcode`，WDIO 初始化/配置播种、helper 的设置读取和失败诊断不能代表 release 实际 `.zcodium` 数据。本轮仅修两个新增 fixture，不扩大修改公共 helpers 或迁移旧测试。
+- `packages/desktop/wdio.conf.ts` 与 `test/e2e/helpers/desktop-app.ts` 的公共 `E2E_STORAGE_ROOT` 使用 `.zcode`，与目录名还原后的 release 实际数据根一致；本轮仍仅修两个新增 fixture，不扩大修改公共 helpers 或迁移旧测试。
 - NAV104 仅从旧 helper 导入 `DEFAULT_WORKSPACE` 和 `waitForWorkspaceApp`，没有调用 helper 的数据库读取函数；前者是 `HOME/ZCodeProject`，与数据根名无关。后者依赖 DOM 路径徽标或 `__zcodeTabStoreE2E` 等就绪探针，失败诊断还读取旧 helper 路径。NAV99 新增复用的 Provider/V4/完整重启 helper 也仍受旧路径与测试桥前置约束；release 构建不提供测试桥，不能假定这些准备或等待路径可直接复用。
 - fixture check 仅验证 JSON/spec 契约，tsc 仅验证类型；均不证明 WDIO seed 写入真实根、release 已就绪或 GUI 行为通过。在公共路径与 bridge 合同另行对齐之前，下面自动命令只保留为候选，不作为本次 release 验收入口。
 
-本次补正使用已提供的 Node 24.14.0：两个 fixture check、E2E `tsc --noEmit`、根 `pnpm typecheck`、`pnpm lint`（116 warnings / 0 errors）、architecture 与 diff check 通过；另从 `@zcode/shared` 实际导入常量并核对两个 fixture 无旧根路径拼接，输出 `.zcodium/v2/tasks-index.sqlite`。只改本文与两个新增测试，没有修改生产源码、公共 helpers、旧测试或迁移；未执行 WDIO 或 release GUI，以下原始单测记录不能替代这两项运行证据。
+本次补正使用已提供的 Node 24.14.0：两个 fixture check、E2E `tsc --noEmit`、根 `pnpm typecheck`、`pnpm lint`（116 warnings / 0 errors）、architecture 与 diff check 通过；另从 `@zcode/shared` 实际导入常量并核对两个 fixture 无旧根路径拼接，输出 `.zcode/v2/tasks-index.sqlite`。只改本文与两个新增测试，没有修改生产源码、公共 helpers、旧测试或迁移；未执行 WDIO 或 release GUI，以下原始单测记录不能替代这两项运行证据。
 
 ## 本轮执行记录
 

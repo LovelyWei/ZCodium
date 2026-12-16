@@ -149,7 +149,7 @@ The CLI distribution is a self-contained bundle (TUI + Web + Agent) and needs No
 ```bash
 tar -xzf zcodium-*.tar.gz
 cd zcodium
-./install.sh        # installs the zcodium command (defaults to ~/.zcodium/runtime, entry in ~/.local/bin)
+./install.sh        # installs the zcodium command (defaults to ~/.zcode/runtime, entry in ~/.local/bin)
 zcodium --help      # or run directly: node bin/zcode.mjs --help
 ```
 
