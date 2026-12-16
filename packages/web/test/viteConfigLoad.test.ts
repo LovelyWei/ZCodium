@@ -12,6 +12,8 @@ describe("web Vite config", () => {
     "构建版本使用手动值或 package 默认值：%s",
     async (override) => {
       vi.stubEnv("WEB_REMOTE_FRONTEND_VERSION", override);
+      // 测试进程可能继承宿主应用的 ZCODE_APP_VERSION；此用例只验证手动值与 package 回退。
+      vi.stubEnv("ZCODE_APP_VERSION", "");
       const webRoot = resolve(import.meta.dirname, "..");
       const { version } = JSON.parse(
         await readFile(resolve(webRoot, "../../package.json"), "utf8"),
@@ -27,6 +29,32 @@ describe("web Vite config", () => {
       );
     },
   );
+
+  it("未设置手动版本时采用发布注入的 ZCODE_APP_VERSION", async () => {
+    vi.stubEnv("WEB_REMOTE_FRONTEND_VERSION", "");
+    vi.stubEnv("ZCODE_APP_VERSION", "1.20.1");
+    const webRoot = resolve(import.meta.dirname, "..");
+    const result = await loadConfigFromFile(
+      { command: "build", mode: "production", isPreview: false, isSsrBuild: false },
+      resolve(webRoot, "vite.config.ts"),
+      webRoot,
+      "silent",
+    );
+    expect(result?.config.define?.__ZCODE_VERSION__).toBe(JSON.stringify("1.20.1"));
+  });
+
+  it("WEB_REMOTE_FRONTEND_VERSION 仍优先于 ZCODE_APP_VERSION", async () => {
+    vi.stubEnv("WEB_REMOTE_FRONTEND_VERSION", " 3.12.9-beta.1 ");
+    vi.stubEnv("ZCODE_APP_VERSION", "1.20.1");
+    const webRoot = resolve(import.meta.dirname, "..");
+    const result = await loadConfigFromFile(
+      { command: "build", mode: "production", isPreview: false, isSsrBuild: false },
+      resolve(webRoot, "vite.config.ts"),
+      webRoot,
+      "silent",
+    );
+    expect(result?.config.define?.__ZCODE_VERSION__).toBe(JSON.stringify("3.12.9-beta.1"));
+  });
 
   it("非法手动版本在构建配置加载时失败", async () => {
     vi.stubEnv("WEB_REMOTE_FRONTEND_VERSION", "../latest");

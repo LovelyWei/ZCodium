@@ -4,11 +4,16 @@ import { validateRemoteServerBundle } from "./buildRemoteValidation.js";
 import { loadBuiltinProviderConfig } from "../../scripts/builtin-provider-config.mjs";
 import { stageThirdPartyNotices } from "../../scripts/third-party-notices.mjs";
 
-const { version, zcodeCompatibility } = JSON.parse(readFileSync("../../package.json", "utf-8")) as {
+const { version: packageVersion, zcodeCompatibility } = JSON.parse(
+  readFileSync("../../package.json", "utf-8"),
+) as {
   version: string;
   zcodeCompatibility?: { minCompatibleVersion?: string };
 };
-const minCompatibleVersion = zcodeCompatibility?.minCompatibleVersion ?? version;
+// Bug 原因：上游同步覆盖了 fffecaa 的版本注入后，远端单文件 bundle 只读 package.json；
+// fork 发布用 ZCODE_APP_VERSION 注入 tag 版本，旧版本会导致远端部署版本检查不收敛。
+const appVersion = process.env.ZCODE_APP_VERSION?.trim() || packageVersion;
+const minCompatibleVersion = zcodeCompatibility?.minCompatibleVersion ?? packageVersion;
 const { content: zcodeBuiltinProviderConfigJson } = await loadBuiltinProviderConfig();
 
 /**
@@ -47,7 +52,7 @@ const buildResult = await build({
   define: {
     "import.meta.url": "__import_meta_url",
     "import.meta.dirname": "__import_meta_dirname",
-    __ZCODE_VERSION__: JSON.stringify(version),
+    __ZCODE_VERSION__: JSON.stringify(appVersion),
     __ZCODE_MIN_COMPATIBLE_VERSION__: JSON.stringify(minCompatibleVersion),
     __ZCODE_BUILTIN_PROVIDER_CONFIG_JSON__: JSON.stringify(zcodeBuiltinProviderConfigJson),
   },

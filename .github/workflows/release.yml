@@ -260,6 +260,9 @@ jobs:
           # CLI 发行包内置的 provider 配置必须与桌面一致：默认（test）会读
           # zcode-builtin.test.json，漏掉本地预设（OrcaRouter / Cheaper Inference / cheapaimodel）。
           ZCODE_ENV: production
+          # build:zcode 会构建 @zcode/server 与 @zcode/web，二者嵌用的 ZCODE_VERSION 必须与
+          # 桌面端及发行包版本一致；与 desktop/remote-assets job 使用同一注入变量。
+          ZCODE_APP_VERSION: ${{ needs.release.outputs.version }}
           ZCODE_DIST_BASE_URL: https://github.com/${{ github.repository }}/releases/download/${{ needs.release.outputs.tag }}/
           RELEASE_TAG: ${{ needs.release.outputs.tag }}
         run: |

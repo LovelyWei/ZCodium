@@ -6,6 +6,12 @@ import { pathToFileURL } from "node:url";
 const rootPackageJson = JSON.parse(
   readFileSync(resolve(import.meta.dirname, "../../package.json"), "utf8"),
 ) as { version: string; zcodeCompatibility?: { minCompatibleVersion?: string } };
+// Bug 原因：发布 workflow 通过 ZCODE_APP_VERSION 注入本次构建版本且不修改根 package.json，
+// 旧配置只读 package.json 会把旧版本编进 Supervisor/Core；tag 版本高于 package.json 时，
+// runtime-identity 与 release manifest 的 appVersion 不一致，updateHandoff 收敛校验直接失败，
+// 远端服务端无法更新或启动。与桌面端 build-metadata.mjs 保持同一优先级，本地构建回退根版本。
+const appVersion = process.env.ZCODE_APP_VERSION?.trim() || rootPackageJson.version;
+// 兼容下限不跟随单次构建版本浮动，保持根包声明（或显式 zcodeCompatibility）的基线。
 const minCompatibleVersion =
   rootPackageJson.zcodeCompatibility?.minCompatibleVersion ?? rootPackageJson.version;
 
@@ -17,7 +23,7 @@ const { loadBuiltinProviderConfig } = await import(
 const { content: zcodeBuiltinProviderConfigJson } = await loadBuiltinProviderConfig();
 
 export const SERVER_CLI_DEFINES = {
-  __ZCODE_VERSION__: JSON.stringify(rootPackageJson.version),
+  __ZCODE_VERSION__: JSON.stringify(appVersion),
   __ZCODE_MIN_COMPATIBLE_VERSION__: JSON.stringify(minCompatibleVersion),
   __ZCODE_BUILTIN_PROVIDER_CONFIG_JSON__: JSON.stringify(zcodeBuiltinProviderConfigJson),
 };

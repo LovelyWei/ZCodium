@@ -42,6 +42,11 @@ export default defineConfig(({ mode }) => {
   const zaiOAuthOrigin = resolveZaiOAuthOrigin(endpointEnv);
   // ZAI OAuth client_id 是公开标识，允许注入浏览器包；secret/token 不得走 VITE_。
   const zaiOAuthClientId = resolveZaiOAuthClientId(endpointEnv);
+  // Bug 原因：fork 发布版本通过 ZCODE_APP_VERSION 注入且不修改根 package.json；
+  // Web 与同一安装包内的 Server/CLI 共享版本号，只读 package.json 会让发布构建里 Web 与
+  // Server 版本不一致。WEB_REMOTE_FRONTEND_VERSION 的手动覆盖仍保持最高优先级。
+  const webVersionOverride =
+    env.WEB_REMOTE_FRONTEND_VERSION?.trim() || env.ZCODE_APP_VERSION?.trim();
 
   return {
     plugins: [pdfJsCMapsPlugin(), react(), tailwindcss(), thirdPartyNoticesVitePlugin()],
@@ -87,9 +92,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     define: {
-      __ZCODE_VERSION__: JSON.stringify(
-        resolveRemoteFrontendVersion(version, process.env.WEB_REMOTE_FRONTEND_VERSION),
-      ),
+      __ZCODE_VERSION__: JSON.stringify(resolveRemoteFrontendVersion(version, webVersionOverride)),
       __ZCODE_COMMIT__: JSON.stringify(env.ZCODE_COMMIT || "unknown"),
       __ZCODE_ENV__: JSON.stringify(zcodeEnv),
       "import.meta.env.VITE_ZCODE_BASE_URL": JSON.stringify(zcodeEndpointOrigin),

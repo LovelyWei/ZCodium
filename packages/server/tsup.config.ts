@@ -12,17 +12,23 @@ const { stageThirdPartyNotices } = await import(
 
 // tsup config 可能从不同 cwd 加载，基于配置文件自身目录解析仓库根 package.json。
 const rootPackageJsonPath = resolve(import.meta.dirname, "../../package.json");
-const { version, zcodeCompatibility } = JSON.parse(readFileSync(rootPackageJsonPath, "utf-8")) as {
+const { version: packageVersion, zcodeCompatibility } = JSON.parse(
+  readFileSync(rootPackageJsonPath, "utf-8"),
+) as {
   version: string;
   zcodeCompatibility?: { minCompatibleVersion?: string };
 };
-const minCompatibleVersion = zcodeCompatibility?.minCompatibleVersion ?? version;
+// Bug 原因：上游同步覆盖了 fffecaa 恢复的 ZCODE_APP_VERSION 注入，重新变成只读 package.json。
+// fork 发布 workflow 不改 package.json，而是用 ZCODE_APP_VERSION 注入 tag 版本，server bundle
+// 会因此带旧版本，与桌面端和 remote manifest 的 appVersion 不一致。恢复环境变量优先规则。
+const appVersion = process.env.ZCODE_APP_VERSION?.trim() || packageVersion;
+const minCompatibleVersion = zcodeCompatibility?.minCompatibleVersion ?? packageVersion;
 
 const { environment: zcodeEnv, content: zcodeBuiltinProviderConfigJson } =
   await loadBuiltinProviderConfig();
 
 export const SERVER_HTTP_DEFINES = {
-  __ZCODE_VERSION__: JSON.stringify(version),
+  __ZCODE_VERSION__: JSON.stringify(appVersion),
   __ZCODE_MIN_COMPATIBLE_VERSION__: JSON.stringify(minCompatibleVersion),
   __ZCODE_ENV__: JSON.stringify(zcodeEnv),
   __ZCODE_BUILTIN_PROVIDER_CONFIG_JSON__: JSON.stringify(zcodeBuiltinProviderConfigJson),
