@@ -7,7 +7,15 @@
  * - CLI / server：非交互，按 ZCODIUM_DATA_ROOT_ACTION（fresh|migrate|fail）处置；
  * - 冲突目录整体备份让路，不删除、不合并。
  */
-import { chmodSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -27,6 +35,7 @@ import {
   forfeitConflictingDataRoot,
   forfeitDataRootByLabel,
   readDataRootStatus,
+  resolveDataRootDir,
   writeDataRootManifest,
 } from "./ownership.js";
 import type {
@@ -192,6 +201,24 @@ export interface InitializeDataRootNonInteractiveInput extends InitializeDataRoo
 }
 
 /**
+ * 远端 Source Server 安装根位于数据根内（~/.zcode/server）。
+ * 若根缺少归属文件但已有有效安装标记，说明该根属于本产品；直接补写归属
+ * 而不是备份改名，避免把 Server 本体一起移走导致后续探测重复要求安装。
+ */
+function hasManagedSourceServerInstall(baseDir: string): boolean {
+  const markerPath = join(resolveDataRootDir(baseDir), "server", "install.json");
+  if (!existsSync(markerPath)) return false;
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(markerPath, "utf8"));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
+    const record = parsed as Record<string, unknown>;
+    return record["product"] === "zcode-server";
+  } catch {
+    return false;
+  }
+}
+
+/**
  * 非交互入口策略：ZCODIUM_DATA_ROOT_ACTION=migrate|fresh|fail，缺省 fresh。
  * 非法值回退 fresh 并记录日志（不因环境变量拼写阻塞启动）。
  */
@@ -232,6 +259,13 @@ export async function initializeDataRootNonInteractive(
     throw new Error(
       `数据根 ${baseDir} 状态异常（${status.kind}），ZCODIUM_DATA_ROOT_ACTION=fail 下拒绝启动`,
     );
+  }
+
+  if (status.kind === "unowned" && hasManagedSourceServerInstall(baseDir)) {
+    const manifest = buildManifest(input);
+    writeDataRootManifest(baseDir, manifest);
+    releasePendingDiagnosticMode();
+    return { state: "ready", baseDir, status: { kind: "normal", manifest } };
   }
 
   if (action === "migrate" && candidates.length > 0) {

@@ -35,7 +35,7 @@ export interface ISourceServerManagementService {
   getRecentOperationLogs(profileId: string): Promise<SourceServerOperationLog[]>;
   connectProfile(
     profileId: string,
-    options?: { retainedOnly?: boolean },
+    options?: { retainedOnly?: boolean; confirmSourceServerInstall?: boolean },
   ): Promise<SourceServerManagementSnapshot>;
   confirmIdentityChange(profileId: string): Promise<SourceServerManagementSnapshot>;
   disconnectSource(sourceServerId: string): Promise<SourceServerManagementSnapshot>;

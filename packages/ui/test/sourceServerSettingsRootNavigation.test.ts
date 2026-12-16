@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { SOURCE_SERVER_INSTALL_REQUIRED_ERROR_CODE } from "@zcode/shared";
 import { createSourceServerSettingsNavigation } from "@/source-server-settings/index.js";
 import type { SourceServerSettingsRootPorts } from "@/source-server-settings/contract.js";
 
@@ -30,6 +31,7 @@ function fixture() {
       })),
     },
     isCurrent: () => true,
+    confirmSourceServerInstall: vi.fn(async () => true),
     openConnection: vi.fn(),
     openProjectPicker: vi.fn(),
     reportError: vi.fn(),
@@ -77,6 +79,41 @@ it("需要身份确认或离线时不能继续保存入口/打开项目", async 
   );
   expect(f.ports.remote.saveHost).not.toHaveBeenCalled();
   expect(f.ports.openProjectPicker).not.toHaveBeenCalled();
+});
+
+it("install-required 经确认后携带 confirmSourceServerInstall 重试一次", async () => {
+  const f = fixture();
+  f.ports.management.connectProfile
+    .mockRejectedValueOnce({ code: SOURCE_SERVER_INSTALL_REQUIRED_ERROR_CODE })
+    .mockResolvedValueOnce(f.snapshot);
+  await f.navigation.onConnectProfile?.("qa-profile");
+  expect(f.ports.confirmSourceServerInstall).toHaveBeenCalledOnce();
+  expect(f.ports.management.connectProfile).toHaveBeenNthCalledWith(1, "qa-profile");
+  expect(f.ports.management.connectProfile).toHaveBeenNthCalledWith(2, "qa-profile", {
+    confirmSourceServerInstall: true,
+  });
+});
+
+it("install-required 确认取消时停止打开项目且不重试", async () => {
+  const f = fixture();
+  f.ports.confirmSourceServerInstall.mockResolvedValueOnce(false);
+  f.ports.management.connectProfile.mockRejectedValueOnce({
+    code: SOURCE_SERVER_INSTALL_REQUIRED_ERROR_CODE,
+  });
+  await f.navigation.onOpenProject?.("qa-source", "/repo", "qa-profile");
+  expect(f.ports.management.connectProfile).toHaveBeenCalledOnce();
+  expect(f.ports.remote.saveHost).not.toHaveBeenCalled();
+  expect(f.ports.openProjectPicker).not.toHaveBeenCalled();
+});
+
+it("非 install-required 错误不弹确认也不重试", async () => {
+  const f = fixture();
+  f.ports.management.connectProfile.mockRejectedValueOnce({ code: "other-error" });
+  await expect(f.navigation.onConnectProfile?.("qa-profile")).rejects.toMatchObject({
+    code: "other-error",
+  });
+  expect(f.ports.confirmSourceServerInstall).not.toHaveBeenCalled();
+  expect(f.ports.management.connectProfile).toHaveBeenCalledOnce();
 });
 
 it("Source 页面关闭后的迟到连接只保留 owner 事实，不抢导航或复活入口", async () => {

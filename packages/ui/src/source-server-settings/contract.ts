@@ -52,6 +52,7 @@ export interface SourceServerSettingsRootPorts {
   projects: import("@zcode/services").IProjectService;
   remote: import("@zcode/services").IRemoteProjectService;
   isCurrent(): boolean;
+  confirmSourceServerInstall(): Promise<boolean>;
   openConnection(): void;
   openProjectPicker(input: {
     host: import("@zcode/services").RemoteProjectHost;

@@ -54,6 +54,39 @@ describe("SourceServerManagementService", () => {
     });
     service.dispose();
   });
+  it("forwards explicit Source Server install confirmation into manager admission", async () => {
+    const emitter = new Emitter<SourceServerConnectionStateSnapshot>();
+    const target = { kind: "docker" as const, container: "dev" };
+    const profile = {
+      profileId,
+      sourceServerId,
+      transport: "docker" as const,
+      target,
+      createdAt: 1,
+    };
+    const connect = vi.fn(async () => ({}));
+    const service = createSourceServerManagementService({
+      directory: {
+        snapshot: async () => ({
+          profiles: [profile],
+          servers: [{ sourceServerId, displayName: "dev" }],
+          workspaceHistory: [],
+        }),
+        resolveProfileTarget: async () => target,
+      } as never,
+      manager: {
+        listStates: () => [],
+        onDidChangeState: emitter.event,
+        connect,
+        getOnlineConnection: () => undefined,
+      } as never,
+    });
+    await service.connectProfile(profileId);
+    expect(connect).toHaveBeenLastCalledWith({ profile, target });
+    await service.connectProfile(profileId, { confirmSourceServerInstall: true });
+    expect(connect).toHaveBeenLastCalledWith({ profile, target, allowInstall: true });
+    service.dispose();
+  });
   it("管理服务查询并转发更新阶段、真实进度和失败日志", async () => {
     const manager = new SourceServerConnectionManager({
       directory: { recordHandshake: vi.fn() },

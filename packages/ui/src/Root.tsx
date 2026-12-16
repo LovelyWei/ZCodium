@@ -17,6 +17,7 @@ import { DirectoryBrowser } from "@/DirectoryBrowser.js";
 import { useTabPersistence } from "@/hooks/useTabPersistence.js";
 import { useTokenRefresh } from "@/hooks/useTokenRefresh.js";
 import { useWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
+import { useConfirmDialog } from "@/hooks/useConfirmDialog.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { SSHDialog } from "@/SSHDialog.js";
 import {
@@ -188,6 +189,7 @@ function RootInner({
   useDynamicWorkflowAvailabilityLoader(services.codingPlanSubscriptionService);
 
   const { intl, locale } = useZCodeIntl();
+  const confirmDialog = useConfirmDialog();
   const theme = useZCodeStore((state) => state.theme);
   const user = useZCodeStore((state) => state.user);
   const isRestoringOAuthSession = useZCodeStore((state) => state.isRestoringOAuthSession);
@@ -717,6 +719,13 @@ function RootInner({
       projects: services.projectService,
       remote: services.remoteProjectService,
       isCurrent: () => rootInnerMountedRef.current,
+      confirmSourceServerInstall: () =>
+        confirmDialog({
+          title: intl.formatMessage({ id: "remote.runtime.confirmTitle" }),
+          description: intl.formatMessage({ id: "remote.runtime.confirmDescription" }),
+          confirmLabel: intl.formatMessage({ id: "remote.runtime.confirmInstall" }),
+          cancelLabel: intl.formatMessage({ id: "common.cancel" }),
+        }),
       openConnection: () => {
         handleOpenRemoteConnection({
           completion: "device-management",
@@ -744,6 +753,7 @@ function RootInner({
     services.remoteProjectService,
     handleOpenRemoteConnection,
     setWorkspaceActionError,
+    confirmDialog,
     intl,
   ]);
   const sourceServerSettings = useMemo(

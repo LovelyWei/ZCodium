@@ -5,6 +5,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -162,6 +163,45 @@ test("nonInteractive：unowned 备份让路 + 全新初始化", async () => {
       readFileSync(join(base, ".zcode", DATA_ROOT_MANIFEST_FILE_NAME), "utf8"),
     );
     assert.equal(manifest.createdBy, "cli");
+  } finally {
+    init.resetDataRootInitializerForTest();
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("nonInteractive：unowned 但含受管 Source Server 安装时补写归属并保留现有根", async () => {
+  const init = await loadInitializer();
+  const base = makeBase();
+  try {
+    mkdirSync(join(base, ".zcode", "server", "bin"), { recursive: true });
+    writeFileSync(
+      join(base, ".zcode", "server", "install.json"),
+      JSON.stringify({ product: "zcode-server", schemaVersion: 1 }),
+    );
+    writeFileSync(join(base, ".zcode", "server", "bin", "zcode"), "server-bin");
+    mkdirSync(join(base, ".zcode", "v2"), { recursive: true });
+    writeFileSync(join(base, ".zcode", "v2", "setting.json"), "keep-me");
+    const result = await init.initializeDataRootNonInteractive({
+      baseDir: base,
+      createdBy: "server",
+      appVersion: "1.20.3",
+      action: "fresh",
+    });
+    assert.equal(result.state, "ready");
+    const manifest = JSON.parse(
+      readFileSync(join(base, ".zcode", DATA_ROOT_MANIFEST_FILE_NAME), "utf8"),
+    );
+    assert.equal(manifest.product, DATA_ROOT_PRODUCT_ID);
+    assert.equal(manifest.createdBy, "server");
+    assert.equal(
+      readFileSync(join(base, ".zcode", "server", "bin", "zcode"), "utf8"),
+      "server-bin",
+    );
+    assert.equal(readFileSync(join(base, ".zcode", "v2", "setting.json"), "utf8"), "keep-me");
+    assert.equal(
+      readdirSync(base).some((name) => name.startsWith(".zcode.unowned-")),
+      false,
+    );
   } finally {
     init.resetDataRootInitializerForTest();
     rmSync(base, { recursive: true, force: true });

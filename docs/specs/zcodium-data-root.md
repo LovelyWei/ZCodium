@@ -76,6 +76,11 @@ type DataRootInitResult =
   - `absent`（无旧根）→ 初始化归属 → initialized；
   - `unowned` / `corrupt` → 备份让路 → 初始化归属 → initialized（**不自动迁移旧数据**，
     用户可在桌面使用“再次导入”）。
+  - **受管 Source Server 安装例外**：数据根内存在 `{baseDir}/.zcode/server/install.json`
+    且 `product` 为 `zcode-server` 时，说明该根已承载本产品安装（远程 Source Server 安装根
+    `~/.zcode/server` 位于还原后的 `.zcode` 数据根内）。此时即使缺少归属文件（`unowned`），
+    也直接补写归属文件并复用现有根，不备份改名；否则 CLI 初始化会把整个 `.zcode`
+    （含正在使用的 Server 安装）移走，导致后续探测重复要求安装。显式 `fail` 策略仍拒绝启动。
 - 并发保护：初始化/迁移使用根目录锁（`O_EXCL` 锁文件），后到方读结果而非重复写入。
 - **pending 期间路径重定向**：初始化器把 `getZCodeDataRootDir()` 解析重定向到进程级
   诊断根（`os.tmpdir()/zcodium-startup-<pid>`），保证任何模块在决策前都无法写正式根；
@@ -135,12 +140,12 @@ main 模块加载
 
 ## 无 UI 入口行为
 
-| 入口                      | unowned / corrupt                                   | absent（有旧根）     | normal |
-| ------------------------- | --------------------------------------------------- | -------------------- | ------ |
-| CLI                       | 备份 + 全新初始化                                   | 全新初始化（不迁移） | 复用   |
-| server / zcode-server-cli | 备份 + 全新初始化                                   | 全新初始化（不迁移） | 复用   |
-| E2E / dev 隔离 base       | 自动全新初始化，不弹窗                              | 自动全新初始化       | 复用   |
-| 手机远控                  | 跟随宿主桌面；宿主 pending 时提示“请在桌面完成设置” | 同左                 | 复用   |
+| 入口                      | unowned / corrupt                                            | absent（有旧根）     | normal |
+| ------------------------- | ------------------------------------------------------------ | -------------------- | ------ |
+| CLI                       | 备份 + 全新初始化；含受管 Source Server 安装时补写归属并复用 | 全新初始化（不迁移） | 复用   |
+| server / zcode-server-cli | 备份 + 全新初始化；含受管 Source Server 安装时补写归属并复用 | 全新初始化（不迁移） | 复用   |
+| E2E / dev 隔离 base       | 自动全新初始化，不弹窗                                       | 自动全新初始化       | 复用   |
+| 手机远控                  | 跟随宿主桌面；宿主 pending 时提示“请在桌面完成设置”          | 同左                 | 复用   |
 
 - 显式迁移入口：`ZCODIUM_DATA_ROOT_ACTION=migrate|fresh|fail`（无 UI 环境可选；
   默认行为按上表）。
@@ -174,7 +179,7 @@ main 模块加载
 6. 决策窗口关闭 → 应用退出、正式根零写入、下次重新提示。
 7. 迁移中强杀/失败 → 下次启动仍 pending、可重试、staging 清理。
 8. 清除所有数据（删 `v2`）→ 归属保留、不重新引导。
-9. CLI 遇 unowned → 备份 + 全新，不阻塞。
+9. CLI 遇 unowned → 备份 + 全新，不阻塞；unowned 内含受管 Source Server 安装时补写归属并保留原目录。
 10. E2E/dev 隔离 base → 自动初始化，不弹窗。
 11. `ZCODE_DATA_BASE_DIR` 隔离实例 → 决策/初始化发生在隔离 base 内。
 12. 降级（schemaVersion 过新）→ corrupt 分支，不静默读取。

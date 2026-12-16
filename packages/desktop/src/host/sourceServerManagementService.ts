@@ -58,6 +58,7 @@ interface SourceServerManagementManager {
     target: Exclude<RemoteTarget, { kind: "server" }>;
     confirmIdentityChange?: boolean;
     membershipIntent?: "add" | "retain";
+    allowInstall?: boolean;
     context?: ConnectSourceServerOptions["context"];
   }): Promise<ManagedSourceServerConnection>;
   updateServer(input: {
@@ -179,6 +180,8 @@ export function createSourceServerManagementService(options: {
           profile,
           target,
           ...(connectOptions?.retainedOnly ? { membershipIntent: "retain" as const } : {}),
+          // 设置页设备连接在用户明确确认后复用同一安装准入；未确认时保持拒绝，不能绕过首次安装门禁。
+          ...(connectOptions?.confirmSourceServerInstall ? { allowInstall: true } : {}),
           // 项目入口经管理服务连接时也必须传递真实传输进度；不能只在 workspace 入口接线。
           ...(options.onConnectionLog ? { context: { onLog: options.onConnectionLog } } : {}),
         });

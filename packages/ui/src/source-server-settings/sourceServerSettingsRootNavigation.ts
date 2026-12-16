@@ -1,15 +1,44 @@
 import {
+  SOURCE_SERVER_INSTALL_REQUIRED_ERROR_CODE,
   buildServerRemoteWorkspaceIdentity,
   remoteHostIdFromWorkspaceIdentity,
   stripRemoteTargetSecrets,
 } from "@zcode/shared";
-import type { SourceServerSettingsNavigation, SourceServerSettingsRootPorts } from "./contract.js";
+import type {
+  SourceServerManagementSnapshot,
+  SourceServerSettingsNavigation,
+  SourceServerSettingsRootPorts,
+} from "./contract.js";
+
+function isSourceServerInstallRequiredError(error: unknown): boolean {
+  return (
+    Boolean(error) &&
+    typeof error === "object" &&
+    (error as { code?: unknown }).code === SOURCE_SERVER_INSTALL_REQUIRED_ERROR_CODE
+  );
+}
 
 /** Root 的薄适配端口：连接事实归管理服务，只有明确目录/项目选择才进入原导航 owner。 */
 export function createSourceServerSettingsNavigation(
   ports: SourceServerSettingsRootPorts,
 ): SourceServerSettingsNavigation {
   let sequence = 0;
+  const connectProfileWithInstallConfirm = async (
+    profileId: string,
+    isCurrent: () => boolean,
+  ): Promise<SourceServerManagementSnapshot | null> => {
+    try {
+      return await ports.management.connectProfile(profileId);
+    } catch (error) {
+      if (!isSourceServerInstallRequiredError(error)) throw error;
+      if (!isCurrent()) return null;
+      if (!(await ports.confirmSourceServerInstall())) return null;
+      if (!isCurrent()) return null;
+      return await ports.management.connectProfile(profileId, {
+        confirmSourceServerInstall: true,
+      });
+    }
+  };
   const open = async (
     sourceServerId: string,
     path?: string,
@@ -35,8 +64,8 @@ export function createSourceServerSettingsNavigation(
           )
         : undefined);
     if (!source || !profile) throw new Error("project.connection-unavailable");
-    const connected = await ports.management.connectProfile(profile.profileId);
-    if (!isCurrent()) return;
+    const connected = await connectProfileWithInstallConfirm(profile.profileId, isCurrent);
+    if (!connected || !isCurrent()) return;
     if (
       !connected.states.some(
         (state) => state.sourceServerId === sourceServerId && state.state === "online",
@@ -63,7 +92,7 @@ export function createSourceServerSettingsNavigation(
       ports.openConnection();
     },
     async onConnectProfile(profileId) {
-      await ports.management.connectProfile(profileId);
+      await connectProfileWithInstallConfirm(profileId, ports.isCurrent);
     },
     async onDisconnectSource(sourceServerId) {
       await ports.management.disconnectSource(sourceServerId);
