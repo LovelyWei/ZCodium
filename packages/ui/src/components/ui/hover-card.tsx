@@ -17,8 +17,14 @@ function HoverCardContent({
   sideOffset = 4,
   ...props
 }: React.ComponentProps<typeof HoverCardPrimitive.Content>) {
+  // RemoteIdentityHoverCard 会传入自定义 HoverCard scope 与菜单锚点共享定位上下文；
+  // Portal 位于 Content 外层，必须同步收到 __scopeHoverCard，否则读取不到 Provider 抛错。
+  const scope = (props as { __scopeHoverCard?: unknown }).__scopeHoverCard;
   return (
-    <HoverCardPrimitive.Portal data-slot="hover-card-portal">
+    <HoverCardPrimitive.Portal
+      data-slot="hover-card-portal"
+      {...(scope ? { __scopeHoverCard: scope } : {})}
+    >
       <HoverCardPrimitive.Content
         data-slot="hover-card-content"
         align={align}
